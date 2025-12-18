@@ -1,0 +1,106 @@
+# Chronos Configuration
+# =====================
+# Automated Studio-Grade History Shorts Generator
+
+# API Keys (Required)
+api:
+  openai:
+    api_key: "${OPENAI_API_KEY}"  # Set via environment variable or replace directly
+    model: "gpt-4o"
+    dalle_model: "dall-e-3"
+
+  elevenlabs:
+    api_key: "${ELEVENLABS_API_KEY}"  # Set via environment variable or replace directly
+    voice_id: "pNInz6obpgDQGcFmaJgB"  # "Adam" - Deep, dramatic narrator voice
+    model_id: "eleven_multilingual_v2"  # Latest model (free tier compatible)
+    stability: 0.5
+    similarity_boost: 0.75
+
+# Audio Settings
+audio:
+  # MusicGen Configuration (Local inference on Apple Silicon)
+  musicgen:
+    model: "facebook/musicgen-medium"  # Medium for balance of quality and speed
+    duration_buffer: 3  # Extra seconds to add to voice duration for BGM
+    guidance_scale: 3.5
+    max_retries: 3
+
+  # Volume levels (0.0 - 1.0)
+  levels:
+    voice: 1.0
+    sfx: 0.7
+    bgm: 0.15
+
+  # Mastering
+  mastering:
+    target_lufs: -14  # EBU R128 standard
+    sample_rate: 48000
+
+# Visual Settings
+visual:
+  # DALL-E 3 Configuration
+  dalle:
+    size: "1024x1792"  # Vertical for YouTube Shorts
+    quality: "hd"
+    max_retries: 3
+
+  # Ken Burns Effect
+  ken_burns:
+    zoom_start: 1.0
+    zoom_end: 1.1
+
+  # Color Grading
+  color:
+    brightness: 0.9  # Slight darkening
+    contrast: 30
+    contrast_midpoint: 128
+
+# Video Output Settings
+video:
+  resolution:
+    width: 1080
+    height: 1920
+  fps: 30
+  codec: "libx264"
+  audio_codec: "aac"
+  audio_bitrate: "192k"
+
+  # Overlay settings
+  overlays:
+    film_grain_opacity: 0.15
+    vignette_opacity: 1.0
+
+# Caption Settings
+# YouTube Shorts safe zone: captions should be 250-400px from bottom
+# to avoid overlapping with like/comment/share buttons
+captions:
+  font: "Montserrat-ExtraBold.ttf"
+  font_size: 56  # Slightly smaller for better fit
+  highlight_color: "#FFD700"  # Yellow/gold for current word (high contrast)
+  text_color: "#FFFFFF"  # White for surrounding words
+  stroke_color: "#000000"
+  stroke_width: 3
+  position: "center"  # Vertical position
+  margin_bottom: 350  # Pixels from bottom (YouTube Shorts safe zone)
+
+# Paths (relative to project root)
+paths:
+  assets: "assets"
+  sfx: "assets/sfx"
+  overlays: "assets/overlays"
+  fonts: "assets/fonts"
+  output: "output"
+  temp: "temp"
+
+# Content Settings
+content:
+  niche: "dark_history"  # Dark/Mystery/Stoic historical events
+  style: "cinematic_noir"  # Visual style consistency
+  max_duration: 60  # seconds
+
+  # Forbidden patterns in scripts
+  forbidden_intros:
+    - "Welcome back"
+    - "Hey everyone"
+    - "What's up"
+    - "In today's video"

@@ -1,0 +1,40 @@
+# Chronos - Automated Studio-Grade History Shorts Generator
+# Python 3.10+ required
+
+# Core AI APIs
+openai>=1.0.0
+elevenlabs>=1.0.0
+
+# Local ML Inference (Apple Silicon MPS)
+torch>=2.1.0
+torchaudio>=2.1.0
+# IMPORTANT: transformers 4.50+ has severe performance regression for MusicGen
+# Version 4.40.0 runs ~13x faster (16 tok/s vs 1.2 tok/s)
+transformers>=4.40.0,<4.50.0
+accelerate>=0.25.0
+
+# Video Processing
+moviepy==1.0.3
+Pillow>=10.0.0
+numpy>=1.24.0
+
+# Audio Processing
+pydub>=0.25.1
+scipy>=1.11.0
+
+# Speech Recognition (Captions)
+faster-whisper>=0.10.0
+
+# Configuration & Data
+pyyaml>=6.0
+toml>=0.10.2
+
+# Utilities
+python-dotenv>=1.0.0
+aiohttp>=3.9.0
+aiofiles>=23.0.0
+tenacity>=8.2.0
+
+# Progress & Logging
+rich>=13.0.0
+tqdm>=4.66.0
