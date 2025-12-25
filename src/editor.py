@@ -620,6 +620,7 @@ class Editor:
         processed_scenes: list[tuple[list[np.ndarray], float]],
         audio_path: Path,
         voice_audio_path: Path,
+        caption_words: list[CaptionWord] = None,
     ) -> Path:
         """
         High-level method to render the final video.
@@ -628,6 +629,7 @@ class Editor:
             processed_scenes: List of (frames, duration) tuples
             audio_path: Path to mixed audio
             voice_audio_path: Path to voice-only audio for transcription
+            caption_words: Optional pre-generated caption words (if None, will transcribe)
 
         Returns:
             Path to final rendered video
@@ -640,8 +642,12 @@ class Editor:
             clip = self.create_scene_clip(frames, duration)
             scene_clips.append(clip)
 
-        # Transcribe voice for captions
-        caption_words = self.transcribe_audio(voice_audio_path)
+        # Use pre-generated captions if provided, otherwise transcribe
+        if caption_words is None:
+            self.logger.info("No pre-generated captions provided, transcribing audio...")
+            caption_words = self.transcribe_audio(voice_audio_path)
+        else:
+            self.logger.info(f"Using {len(caption_words)} pre-generated caption words")
 
         # Composite and render
         output_path = self.composite_video(

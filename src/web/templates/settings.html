@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+
+{% block title %}Settings - Chronous{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <h1 class="text-2xl font-bold text-gray-900 mb-6">Settings</h1>
+
+    <!-- Flash messages from URL params -->
+    <div x-data="{ show: new URLSearchParams(window.location.search).has('youtube_connected') || new URLSearchParams(window.location.search).has('error') }"
+         x-show="show"
+         x-cloak
+         class="mb-6">
+        {% if request.query_params.get('youtube_connected') %}
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative" role="alert">
+            <strong class="font-bold">Success!</strong>
+            <span class="block sm:inline">YouTube connected to channel: {{ request.query_params.get('channel', 'Unknown') }}</span>
+        </div>
+        {% endif %}
+        {% if request.query_params.get('error') %}
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative" role="alert">
+            <strong class="font-bold">Error!</strong>
+            <span class="block sm:inline">{{ request.query_params.get('error') }}</span>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="space-y-6">
+        <!-- YouTube Connection -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-lg font-semibold text-gray-900">YouTube Connection</h2>
+                    <p class="text-sm text-gray-500">Connect your YouTube account for automatic uploads</p>
+                </div>
+                {% if youtube_status.connected %}
+                <span class="flex items-center text-green-600">
+                    <span class="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
+                    Connected
+                </span>
+                {% else %}
+                <span class="flex items-center text-red-600">
+                    <span class="w-2 h-2 bg-red-500 rounded-full mr-2"></span>
+                    Not Connected
+                </span>
+                {% endif %}
+            </div>
+
+            {% if youtube_status.connected %}
+            <div class="bg-gray-50 rounded-lg p-4 mb-4">
+                <div class="flex items-center">
+                    <div class="w-12 h-12 bg-red-600 rounded-full flex items-center justify-center text-white font-bold text-lg">
+                        {{ youtube_status.channel_name[0] if youtube_status.channel_name else 'Y' }}
+                    </div>
+                    <div class="ml-4">
+                        <p class="font-medium text-gray-900">{{ youtube_status.channel_name or 'Unknown Channel' }}</p>
+                        <p class="text-sm text-gray-500">Channel ID: {{ youtube_status.channel_id or 'N/A' }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex space-x-2">
+                <button onclick="refreshYouTube()"
+                        class="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-medium">
+                    Refresh Info
+                </button>
+                <button onclick="disconnectYouTube()"
+                        class="px-4 py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 font-medium">
+                    Disconnect YouTube
+                </button>
+            </div>
+            {% else %}
+            {% if youtube_configured %}
+            <a href="/youtube/auth"
+               class="inline-flex items-center px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 font-medium">
+                <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                </svg>
+                Connect YouTube Account
+            </a>
+            {% else %}
+            <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                <div class="flex">
+                    <svg class="w-5 h-5 text-yellow-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                    <div class="ml-3">
+                        <h3 class="text-sm font-medium text-yellow-800">YouTube OAuth Not Configured</h3>
+                        <p class="mt-1 text-sm text-yellow-700">
+                            Set <code class="bg-yellow-100 px-1 rounded">YOUTUBE_CLIENT_ID</code> and
+                            <code class="bg-yellow-100 px-1 rounded">YOUTUBE_CLIENT_SECRET</code>
+                            environment variables to enable YouTube uploads.
+                        </p>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            {% endif %}
+        </div>
+
+        <!-- Generation Settings -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">Generation Settings</h2>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">
+                        Daily Generation Time (MYT)
+                    </label>
+                    <div class="flex items-center space-x-2">
+                        <input type="time"
+                               id="generation-time"
+                               value="{{ settings.get('generation_time', '04:00').strip('\"') }}"
+                               class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-500 focus:border-primary-500">
+                        <button onclick="updateGenerationTime()"
+                                class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">
+                            Update
+                        </button>
+                    </div>
+                    <p class="mt-1 text-sm text-gray-500">
+                        Videos are automatically generated at this time daily
+                    </p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">
+                        Upload Time Window (MYT)
+                    </label>
+                    <div class="flex items-center space-x-2">
+                        <input type="time"
+                               id="upload-start"
+                               value="{{ settings.get('upload_time_range', {}).get('start', '17:00') if settings.get('upload_time_range') is mapping else '17:00' }}"
+                               class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-500 focus:border-primary-500">
+                        <span class="text-gray-500">to</span>
+                        <input type="time"
+                               id="upload-end"
+                               value="{{ settings.get('upload_time_range', {}).get('end', '20:00') if settings.get('upload_time_range') is mapping else '20:00' }}"
+                               class="px-3 py-2 border border-gray-300 rounded-lg focus:ring-primary-500 focus:border-primary-500">
+                        <button onclick="updateUploadWindow()"
+                                class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">
+                            Update
+                        </button>
+                    </div>
+                    <p class="mt-1 text-sm text-gray-500">
+                        Uploads are scheduled randomly within this window for natural timing
+                    </p>
+                </div>
+
+                <div class="flex items-center justify-between pt-4 border-t">
+                    <div>
+                        <label class="text-sm font-medium text-gray-700">Auto-Schedule Videos</label>
+                        <p class="text-sm text-gray-500">Automatically schedule videos after generation</p>
+                    </div>
+                    <button onclick="toggleAutoSchedule()"
+                            id="auto-schedule-toggle"
+                            class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 {{ 'bg-primary-600' if settings.get('auto_schedule', True) else 'bg-gray-200' }}"
+                            role="switch"
+                            aria-checked="{{ 'true' if settings.get('auto_schedule', True) else 'false' }}">
+                        <span class="sr-only">Auto-schedule</span>
+                        <span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out {{ 'translate-x-5' if settings.get('auto_schedule', True) else 'translate-x-0' }}"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scheduler Status -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">Scheduler Status</h2>
+
+            <div class="space-y-3" x-data="{ jobs: [] }" x-init="fetch('/api/scheduler/jobs').then(r => r.json()).then(d => jobs = d)">
+                <template x-for="job in jobs" :key="job.id">
+                    <div class="flex items-center justify-between py-2 border-b last:border-0">
+                        <div>
+                            <p class="font-medium text-gray-900" x-text="job.name"></p>
+                            <p class="text-sm text-gray-500" x-text="job.id"></p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-sm text-gray-900" x-text="job.next_run ? new Date(job.next_run).toLocaleString() : 'N/A'"></p>
+                            <p class="text-xs text-gray-500">Next run</p>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- Danger Zone -->
+        <div class="bg-white rounded-lg shadow p-6 border-2 border-red-200">
+            <h2 class="text-lg font-semibold text-red-600 mb-4">Danger Zone</h2>
+
+            <div class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <p class="font-medium text-gray-900">Sync Videos from Disk</p>
+                        <p class="text-sm text-gray-500">Import existing videos from the output folder</p>
+                    </div>
+                    <button onclick="syncVideos()"
+                            class="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50">
+                        Sync Now
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    async function refreshYouTube() {
+        try {
+            await api('POST', '/youtube/refresh');
+            showToast('YouTube info refreshed', 'success');
+            setTimeout(() => location.reload(), 1000);
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+
+    async function disconnectYouTube() {
+        if (!confirm('Are you sure you want to disconnect YouTube?')) return;
+
+        try {
+            await api('POST', '/youtube/disconnect');
+            showToast('YouTube disconnected', 'success');
+            setTimeout(() => location.reload(), 1000);
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+
+    async function updateGenerationTime() {
+        const time = document.getElementById('generation-time').value;
+        try {
+            await api('PUT', '/api/settings/generation_time', { value: time });
+            showToast('Generation time updated', 'success');
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+
+    async function updateUploadWindow() {
+        const start = document.getElementById('upload-start').value;
+        const end = document.getElementById('upload-end').value;
+        try {
+            await api('PUT', '/api/settings/upload_time_range', {
+                value: { start, end }
+            });
+            showToast('Upload window updated', 'success');
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+
+    async function toggleAutoSchedule() {
+        const toggle = document.getElementById('auto-schedule-toggle');
+        const isEnabled = toggle.getAttribute('aria-checked') === 'true';
+        const newValue = !isEnabled;
+
+        try {
+            await api('PUT', '/api/settings/auto_schedule', { value: newValue });
+
+            // Update UI
+            toggle.setAttribute('aria-checked', newValue.toString());
+            toggle.classList.toggle('bg-primary-600', newValue);
+            toggle.classList.toggle('bg-gray-200', !newValue);
+            toggle.querySelector('span:last-child').classList.toggle('translate-x-5', newValue);
+            toggle.querySelector('span:last-child').classList.toggle('translate-x-0', !newValue);
+
+            showToast(`Auto-schedule ${newValue ? 'enabled' : 'disabled'}`, 'success');
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+</script>
+{% endblock %}

@@ -68,8 +68,25 @@ def preview_all_prompts():
 
         print(f"\n✓ SCRIPT GENERATED:")
         print(f"  Title: {script.title}")
-        print(f"  Duration: {script.total_duration}s")
+        print(f"  Estimated Duration: {script.total_duration}s")
         print(f"  Scenes: {len(script.scenes)}")
+
+        # Duration validation preview
+        estimated_actual = script.total_duration * 1.15
+        print(f"\n  Duration Analysis:")
+        print(f"    GPT Estimate: {script.total_duration}s")
+        print(f"    Likely Actual Voice: ~{estimated_actual:.0f}s (GPT estimates are 10-20% short)")
+
+        if script.total_duration < 40:
+            print(f"    ❌ CRITICAL: This would be REJECTED (< 40s minimum)")
+        elif script.total_duration > 58:
+            print(f"    ❌ CRITICAL: This would be REJECTED (> 58s, exceeds 60s limit)")
+        elif script.total_duration < 45:
+            print(f"    ⚠️  WARNING: On the SHORT side (may underperform)")
+        elif script.total_duration > 55:
+            print(f"    ⚠️  WARNING: On the LONG side (close to limit)")
+        else:
+            print(f"    ✅ OPTIMAL: Duration in target range (45-55s)")
 
         # Step 3: Preview all visual prompts
         print("\n" + "=" * 80)
@@ -132,46 +149,75 @@ def preview_all_prompts():
             print(f"\n  ⚠️  WARNING: No date found in hook!")
             print(f"      The hook should start with 'On [Month] [Day]...' or 'On this day in [Year]...'")
 
-        # Step 5: Check CTA
+        # Step 5: Check ENDING (should be natural, not CTA)
         print("\n" + "=" * 80)
-        print("CTA CHECK (Last Scene)")
+        print("ENDING CHECK (Last Scene) - Should be NATURAL, not CTA")
         print("=" * 80)
 
         last_voiceover = script.scenes[-1].voiceover if script.scenes else ""
-        print(f"\n  CTA: \"{last_voiceover}\"")
+        print(f"\n  Final Scene: \"{last_voiceover}\"")
 
-        # Check if it sounds like a question
-        question_indicators = ['?', 'what do you', 'did you', 'do you think', 'have you',
-                              'can you', 'would you', 'tell me']
-        is_question = any(q in last_voiceover.lower() for q in question_indicators)
+        # Check for forced CTA language (should NOT be present)
+        cta_indicators = ['what do you', 'did you know', 'do you think', 'let me know',
+                         'comment below', 'tell me', 'your thoughts', '?']
+        has_cta = any(indicator in last_voiceover.lower() for indicator in cta_indicators)
 
-        if is_question and '?' in last_voiceover:
-            print(f"\n  ✓ CTA ends with question mark - good!")
-        elif is_question:
-            print(f"\n  ⚠️  CTA has question words but no '?' - might sound like statement")
+        if not has_cta:
+            print(f"\n  ✅ EXCELLENT: Natural documentary-style ending!")
+            print(f"      No forced questions or engagement bait - sounds professional")
         else:
-            print(f"\n  ⚠️  WARNING: CTA doesn't sound like a question!")
-            print(f"      Should be something like 'What do YOU think?' or 'Did you know this?'")
+            print(f"\n  ❌ WARNING: Ending contains CTA/question language!")
+            print(f"      This sounds forced and unprofessional, like generic AI content")
+            print(f"      SHOULD BE: A powerful statement that concludes the story")
+            print(f"      Examples: 'The site remains radioactive for 20,000 years.'")
+            print(f"                'History remembers this as the day everything changed.'")
+
+        # Check for substantive content throughout
+        print("\n" + "=" * 80)
+        print("CONTENT QUALITY CHECK")
+        print("=" * 80)
+
+        vague_terms = ['something', 'somehow', 'very', 'really', 'quite', 'just',
+                      'many people', 'it was incredible', 'people say']
+        issues = []
+
+        for scene in script.scenes:
+            scene_text = scene.voiceover.lower()
+            for term in vague_terms:
+                if term in scene_text:
+                    issues.append(f"Scene {scene.id}: Contains vague term '{term}'")
+
+        if issues:
+            print(f"\n  ⚠️  Found {len(issues)} vague/filler language issues:")
+            for issue in issues[:5]:  # Show first 5
+                print(f"      • {issue}")
+            if len(issues) > 5:
+                print(f"      ... and {len(issues) - 5} more")
+            print(f"\n      These terms reduce information density. Use specific facts instead.")
+        else:
+            print(f"\n  ✅ No vague language detected - content appears substantive!")
 
         # Step 6: BGM Prompt
         print("\n" + "=" * 80)
-        print("BGM PROMPT (TangoFlux)")
+        print("BGM PROMPT (TangoFlux) - AI GENERATED")
         print("=" * 80)
 
-        bgm_prompt = director.enhance_bgm_prompt(script.bgm_mood)
         print(f"\n  Original mood: \"{script.bgm_mood}\"")
-        print(f"\n  Enhanced prompt: \"{bgm_prompt}\"")
+        print(f"\n  AI-Generated BGM prompt:")
+        print(f"    \"{script.bgm_prompt}\"")
 
         # Step 7: SFX Prompts
         print("\n" + "=" * 80)
-        print("SFX PROMPTS (TangoFlux)")
+        print("SFX PROMPTS (TangoFlux) - AI GENERATED")
         print("=" * 80)
+        print("\nThese prompts are context-aware and unique to each scene.\n")
 
         for scene in script.scenes:
             if scene.sfx:
-                sfx_prompt = director.get_sfx_prompt_for_scene(scene)
-                print(f"\n  Scene {scene.id} - {scene.sfx}:")
-                print(f"    \"{sfx_prompt}\"")
+                print(f"\n  Scene {scene.id} - Category: [{scene.sfx}]")
+                print(f"    Voiceover: \"{scene.voiceover[:60]}...\"")
+                print(f"    AI-Generated SFX Prompt:")
+                print(f"      \"{scene.sfx_prompt}\"")
 
         # Step 8: YouTube Metadata
         print("\n" + "=" * 80)

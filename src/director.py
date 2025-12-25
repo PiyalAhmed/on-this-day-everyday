@@ -26,10 +26,12 @@ from fact_checker import FactChecker, VerifiedEvent
 class Scene:
     """Represents a single scene in the script."""
     id: int
-    duration: int
+    duration: int  # Estimated duration - will be replaced with actual voice duration
     voiceover: str
     visual_prompt: str
-    sfx: Optional[str] = None
+    sfx: Optional[str] = None  # SFX category (e.g., "gunshot", "rain")
+    sfx_prompt: Optional[str] = None  # AI-generated detailed SFX prompt for TangoFlux
+    actual_duration: Optional[float] = None  # Actual duration from generated voice
 
 
 @dataclass
@@ -52,6 +54,8 @@ class Script:
     # Source attribution for fact-checked content
     source_url: Optional[str] = None
     source_title: Optional[str] = None
+    # AI-generated BGM prompt for TangoFlux
+    bgm_prompt: Optional[str] = None
 
     @property
     def total_duration(self) -> int:
@@ -64,6 +68,7 @@ class Script:
             'title': self.title,
             'topic': self.topic,
             'bgm_mood': self.bgm_mood,
+            'bgm_prompt': self.bgm_prompt,
             'scenes': [
                 {
                     'id': scene.id,
@@ -71,6 +76,7 @@ class Script:
                     'voiceover': scene.voiceover,
                     'visual_prompt': scene.visual_prompt,
                     'sfx': scene.sfx,
+                    'sfx_prompt': scene.sfx_prompt,
                 }
                 for scene in self.scenes
             ]
@@ -112,6 +118,7 @@ def parse_toon(toon_content: str) -> Script:
 
         scenes = []
         for scene_data in data.get('scenes', []):
+            # GPT-4 now generates TTS-friendly text directly, no normalization needed
             scene = Scene(
                 id=scene_data['id'],
                 duration=scene_data['duration'],
@@ -173,36 +180,93 @@ FORBIDDEN (Will kill your video):
 - NO explaining what you're about to explain
 - NO starting with just the year (e.g., "In 2018...") - ALWAYS include the full date
 
-PACING FORMULA FOR VIRAL SHORTS:
-- Scene 1 (3-4s): HOOK - Date + pattern interrupt, open loop, shock factor
-- Scene 2-3 (4-5s each): CONTEXT - Just enough to understand, build tension
-- Scene 3-4 (5-6s each): ESCALATION - Each reveal bigger than the last
-- Scene 5-6 (4-5s each): CLIMAX + TWIST - The payoff with unexpected angle
-- Scene 7 (3-4s): CLIFFHANGER/THOUGHT - Leave them thinking
-- FINAL SCENE (3-4s): ENGAGEMENT CTA - Drive comments and shares
+STORY STRUCTURE (Flexible - use as many scenes as needed to tell the story properly):
+The goal is to create an INFORMATIVE, COMPLETE story. Use however many scenes it takes.
 
-ENGAGEMENT CTA (CRITICAL - Must sound like a QUESTION, not a statement):
-The final voiceover MUST end with rising intonation - a genuine question that invites response.
-- Use question words: "What would YOU have done?" / "Did YOU know this?"
-- Add emphasis words: "What do YOU think really happened?"
-- Make it conversational: "So tell me... did you know about this before today?"
-- Create debate: "Was it fate? Or was it something else?"
-BAD (sounds like statement): "Do you think we're aware of what watches us."
-GOOD (sounds like question): "So what do YOU think is hiding up there?"
+Typical structure (adapt as needed):
+1. HOOK - Date + shocking fact that creates curiosity
+2. CONTEXT - Essential background (who, what, where, when)
+3. SETUP - The situation before the event
+4. CATALYST - What triggered the event
+5. DEVELOPMENT - How the event unfolded (use multiple scenes if needed for clarity)
+6. CLIMAX - The main event/turning point
+7. AFTERMATH - Immediate consequences
+8. IMPACT - Lasting effects or significance
+9. FINAL DETAIL - A haunting or surprising conclusion
+10. NATURAL ENDING - Powerful closing statement (NO question)
+
+IMPORTANT:
+- Use MORE scenes if the event is complex and needs explanation
+- Use FEWER scenes if the event is simple and well-served by brevity
+- Each scene should contain NEW, SPECIFIC information
+- Don't pad scenes just to hit a count - quality over quantity
+- The viewer should feel they UNDERSTAND the event, not just heard about it
+
+CRITICAL: NO CALL-TO-ACTION (CTA) SCENES!
+- The FINAL scene is the NATURAL ENDING to the story, not a forced question
+- End with a powerful, haunting statement that wraps up the narrative
+- Let the story speak for itself - professional documentaries don't beg for engagement
+- The viewer should feel satisfied they learned something complete, not manipulated
+GOOD ENDINGS:
+  * "The wreckage was never found. The ocean kept its secret."
+  * "To this day, historians debate what really happened in that room."
+  * "History remembers December 18th as the day everything changed."
+BAD ENDINGS (forced, unnatural):
+  * "So what do YOU think really happened?" ← Sounds fake, breaks immersion
+  * "Did you know about this?" ← Destroys the documentary feel
+  * "Let me know in the comments!" ← Ruins professional tone
+
+CONTENT REQUIREMENTS (CRITICAL - Every scene must add value):
+- SPECIFIC FACTS: Include real numbers, dates, names, locations
+- CLARITY: Each scene should be immediately understandable
+- NO VAGUE LANGUAGE: Avoid "something happened", "people say", "it was incredible"
+- SUBSTANCE: Every sentence reveals NEW information
+- CONCRETE DETAILS: "200 lives lost" not "many died", "3-hour standoff" not "long wait"
+- CAUSE AND EFFECT: Explain WHY things happened, not just WHAT happened
+- CONTEXT: Give viewers enough info to understand the significance
 
 VOICE STYLE:
-- Short, punchy sentences
+- Short, declarative sentences with specific facts
 - Active voice only
-- Present tense for immediacy ("He walks into the room" not "He walked")
-- Strategic pauses through scene breaks
-- End sentences with power words
+- Present tense for immediacy ("The ship strikes the iceberg" not "struck")
+- Each sentence contains a concrete detail or new fact
+- NO FLUFF: "approximately", "very", "really", "just", "quite" - DELETE THESE
 
-VISUAL PROMPT RULES (CRITICAL):
-- Each visual_prompt must DIRECTLY depict what the voiceover describes
-- NO generic "person in lab" or "scientist at desk" unless the scene is actually about that
-- Be SPECIFIC to the event: meteor = show the meteor/explosion/sky, not people watching screens
-- Include the SETTING mentioned in the event (ocean, sky, city, etc.)
-- Include ATMOSPHERIC details that match the mood
+TTS-FRIENDLY TEXT (CRITICAL - Voice will be AI-generated):
+All voiceover text must be written in a way that AI text-to-speech can pronounce naturally:
+- Write out units in full: "217 kilometers per hour" NOT "217 km/h"
+- Write out abbreviations: "Doctor Smith" NOT "Dr. Smith", "Mister Jones" NOT "Mr. Jones"
+- Simplify time formats: "10 p.m." or "ten fifteen p.m." NOT "10:00 p.m." or "10:15 p.m."
+- Write out symbols: "50 percent" NOT "50%", "100 dollars" NOT "$100"
+- Spell out acronyms if they're not commonly pronounced as words: "NASA" is OK, but "Y.M.C.A." should be "YMCA"
+- Use simple numbers: "three thousand" is better than "3,000" for readability
+- Keep hyphens in compound words: "mid-air" stays "mid-air", not "midair"
+- The text should sound NATURAL when read aloud by a human - if it sounds robotic, rewrite it
+
+VISUAL PROMPT RULES (CRITICAL - READ CAREFULLY):
+- Each visual_prompt MUST EXACTLY match what the voiceover describes - NO EXCEPTIONS
+- If voiceover says "plane crash" → show AIRPLANE, NOT ship/boat/car
+- If voiceover says "sank in ocean" → show the SAME SUBJECT (plane/ship) from voiceover sinking
+- MAINTAIN SUBJECT CONTINUITY: If the story is about an airplane, EVERY scene must show airplane-related visuals
+- NO SUBJECT SWITCHING: Don't show a ship when talking about a plane, don't show a car when talking about a train
+
+CAMERA ANGLE RULES (CRITICAL):
+- Be LOGICAL about camera perspectives
+- If showing pilots IN cockpit: "View from behind pilots looking out cockpit window at sky ahead"
+- If showing people from front: They should be FACING the camera naturally, not awkwardly posed
+- NO impossible angles: Don't show someone's front while describing view from behind
+- Use these camera descriptions:
+  * "POV from behind [subject] looking forward"
+  * "Side profile view of [subject]"
+  * "Wide establishing shot showing [subject] from distance"
+  * "Close-up detail shot of [specific element]"
+  * "Bird's eye view looking down at [subject]"
+
+VISUAL CONSISTENCY CHECKLIST (Apply to EVERY prompt):
+1. What is the MAIN SUBJECT of this story? (plane/ship/person/building)
+2. Does this visual show that EXACT subject? If not, FIX IT
+3. Is the camera angle physically possible and logical?
+4. Does the setting match the voiceover? (ocean/sky/land/city)
 
 Choose ONE consistent style and use it for EVERY visual_prompt:
 - "Vintage Kodachrome photograph, 1950s film grain, warm nostalgic tones, documentary style"
@@ -212,9 +276,16 @@ Choose ONE consistent style and use it for EVERY visual_prompt:
 - "Atmospheric photorealism, muted desaturated colors, heavy film grain, 8K cinematic detail"
 
 VISUAL PROMPT EXAMPLES:
-- For meteor explosion: "Massive fireball streaking across dark ocean sky, explosion illuminating clouds, Bering Sea below, atmospheric photorealism, dramatic lighting, vertical composition, 9:16 aspect ratio"
-- For disaster: "Ship sinking in stormy waters, dramatic angle, waves crashing, cinematic noir style, vertical composition, 9:16 aspect ratio"
-- NOT: "Scientists looking at computer screens in a dark room" (too generic, not event-specific)
+FOR PLANE CRASH STORY:
+- Scene showing crash: "Commercial airplane nosediving through storm clouds, dramatic angle from below, lightning illuminating fuselage, atmospheric photorealism, vertical composition, 9:16 aspect ratio"
+- Scene showing pilots: "View from behind two pilots in cockpit, looking out windshield at stormy sky ahead, instrument panel glowing, tense atmosphere, atmospheric photorealism, vertical composition, 9:16 aspect ratio"
+- Scene showing wreckage: "Airplane wreckage scattered across ocean surface, debris floating on dark water, search lights from above, atmospheric photorealism, vertical composition, 9:16 aspect ratio"
+- NOT: "Ship sinking in water" (WRONG - story is about plane, not ship!)
+- NOT: "Two pilots facing camera in cockpit" (WRONG camera angle - should see their backs)
+
+FOR SHIP DISASTER STORY:
+- Show the SHIP in every scene, not random boats or planes
+- "Massive ocean liner tilting in stormy seas, waves crashing against hull, passengers on deck, atmospheric photorealism, vertical composition, 9:16 aspect ratio"
 
 OUTPUT FORMAT:
 Output your script in TOON format (TOML):
@@ -244,14 +315,29 @@ SFX OPTIONS:
 - crowd_panic, city_rumble, impact, explosion
 - paper, footsteps, fire, water, door, clock, heartbeat
 
-CONSTRAINTS:
-- Total duration: 50-60 seconds (optimal for YouTube Shorts algorithm)
-- Each scene: 3-7 seconds
+CONSTRAINTS - OPTIMIZED FOR VIRAL YOUTUBE SHORTS:
+- CRITICAL: YouTube Shorts has a HARD 60-second maximum limit
+- Target duration: 48-58 seconds of VOICEOVER (allows 2s buffer for ending fade)
+- Sweet spot for retention: 50-55 seconds (short enough to rewatch, long enough to be informative)
+- NEVER go below 45 seconds (underperforms) or above 58 seconds (risks getting cut off)
+- Number of scenes: FLEXIBLE - typically 9-11 scenes work best for this duration
+- DO NOT specify exact durations - let content dictate natural pacing
 - Visual prompts MUST include "vertical composition, 9:16 aspect ratio"
-- Visual prompts MUST depict the actual event/scene being narrated
+- Visual prompts MUST show the EXACT subject from the voiceover (plane=plane, ship=ship)
+- Visual prompts MUST have LOGICAL camera angles (no impossible perspectives)
 - BGM mood should include "dark, cinematic, tension-building, subtle"
-- Every voiceover line must end on a strong word
-- First scene MUST include the full date (Month Day, Year)"""
+- Every voiceover MUST contain at least one specific fact (number, name, location, or cause)
+- First scene MUST include the full date (Month Day, Year)
+- Final scene MUST be a natural story conclusion, NOT a question or CTA
+- NO scene should have vague language like "something", "somehow", "maybe"
+- Each scene should answer: WHO did WHAT, WHEN, WHERE, WHY, or HOW
+- BEFORE writing each scene, ask: "What NEW fact does this tell the viewer?"
+
+VIRAL OPTIMIZATION:
+- Hook in first 3 seconds or viewers swipe away
+- Every 5 seconds should deliver a new revelation to maintain attention
+- End with a haunting fact that makes viewers want to share/rewatch
+- Information density is KEY - this isn't just entertainment, it's education"""
 
     METADATA_PROMPT = """You are a YouTube Shorts optimization expert. Generate viral metadata for this video.
 
@@ -385,21 +471,54 @@ Output as JSON:
         self.logger.info("=" * 50)
 
         # Generate script using ONLY the verified event data
-        user_prompt = f"""Write a VIRAL 60-second YouTube Short script about this VERIFIED historical event.
+        user_prompt = f"""Write a PROFESSIONAL, SUBSTANTIVE documentary-style YouTube Short about this VERIFIED historical event.
 
 {verified_event.to_prompt_context()}
 
-CRITICAL RULES:
-1. Use ONLY the facts provided above - do NOT add any information not in the summary
-2. Do NOT invent names, dates, numbers, or details not explicitly stated
-3. If the summary lacks detail, focus on atmosphere and emotion rather than inventing facts
-4. HOOK in first 3 seconds - create an open loop using the verified facts
-5. Build tension with each scene using ONLY verified information
-6. End with a thought-provoking twist or cliffhanger based on real facts
-7. Make every word count - this is for mobile viewers with 0.5s attention spans
-8. Output in TOON format (TOML)
+CRITICAL CONTENT RULES - MAKE IT INFORMATIVE AND COMPLETE:
+1. Use ONLY verified facts from above - cite specific numbers, names, dates, locations
+2. Do NOT use vague language: NO "something happened", "people say", "it was incredible"
+3. EVERY sentence must reveal a NEW concrete fact or explain WHY/HOW something happened
+4. Give enough context so viewers UNDERSTAND the event completely, not just hear about it
+5. If the event is complex, use MORE scenes to explain it properly
+6. If the event is simple, use FEWER scenes - don't pad unnecessarily
+7. Examples of GOOD vs BAD content:
+   BAD: "Something terrible happened that day" ← vague, meaningless
+   GOOD: "At 2:47 PM, the reactor exploded, sending debris 1000 meters into the air"
+   BAD: "Many people were affected" ← no information value
+   GOOD: "31 firefighters died within 3 months from acute radiation exposure"
 
-The Wikipedia source will be cited. Any inaccuracies will damage credibility."""
+STRUCTURE (FLEXIBLE - use as many scenes as needed):
+- Hook: DATE + specific shocking fact
+- Context: Essential background (who, what, where, when - BE SPECIFIC)
+- Development: How the event unfolded (use multiple scenes if the event is complex)
+- Climax: The main event/turning point
+- Aftermath: Immediate consequences with NUMBERS and FACTS
+- Impact: Lasting effects or significance
+- Ending: Natural conclusion - powerful statement (NO question, NO CTA)
+
+DURATION REQUIREMENTS (CRITICAL - READ CAREFULLY):
+- Target: 48-55 seconds of TOTAL estimated script duration
+- This is CRITICAL: Scripts under 40s will be REJECTED, over 58s will be REJECTED
+- Your estimates should be conservative - actual voice is usually 10-20% longer
+- Each scene: estimate 4-6 seconds per scene (typical for dense, fact-rich content)
+- You MUST include a "duration" field for each scene (estimated seconds)
+- DO NOT pad scenes to hit duration - maintain information density
+- If the story needs more time to be complete, use MORE scenes
+- If the story is naturally shorter, that's OK as long as it's above 48s total
+
+ENDING REQUIREMENT (CRITICAL):
+- The FINAL scene MUST be a natural story conclusion, NOT a forced question
+- End like a professional documentary: "The site remains radioactive for 20,000 years"
+- NO CTAs like "What do YOU think?" or "Did you know?" - these sound fake and unprofessional
+- The viewer should feel they learned a complete, fascinating story
+
+VISUAL CONSISTENCY (CRITICAL):
+- Identify the MAIN SUBJECT and show it consistently
+- EXACT subject matching: plane story = show planes, NOT ships
+- LOGICAL camera angles only (no impossible perspectives)
+
+The Wikipedia source will be cited. Viewers expect SUBSTANCE and COMPLETENESS, not fluff or rushed storytelling."""
 
         self.logger.info(f"Generating viral script for verified event: {verified_event.title}")
         raw_response = self._call_gpt(self.SYSTEM_PROMPT, user_prompt)
@@ -411,10 +530,42 @@ The Wikipedia source will be cited. Any inaccuracies will damage credibility."""
         script.source_url = verified_event.wikipedia_url
         script.source_title = verified_event.title
 
-        # Validate total duration
-        if script.total_duration < 45 or script.total_duration > 70:
+        # CRITICAL VALIDATION: Duration check BEFORE expensive API calls
+        # GPT estimates are usually 10-20% shorter than actual voice duration
+        # So we need to be conservative with the estimates
+        estimated_actual = script.total_duration * 1.15  # Add 15% buffer for voice generation
+
+        if script.total_duration < 40:
+            raise ValueError(
+                f"❌ SCRIPT TOO SHORT: Estimated {script.total_duration}s "
+                f"(likely ~{estimated_actual:.0f}s actual). "
+                f"This will be rejected at voice generation. Regenerating script..."
+            )
+        elif script.total_duration > 58:
+            raise ValueError(
+                f"❌ SCRIPT TOO LONG: Estimated {script.total_duration}s "
+                f"(likely ~{estimated_actual:.0f}s actual, exceeds 60s YouTube Shorts limit). "
+                f"This will be rejected at voice generation. Regenerating script..."
+            )
+        elif script.total_duration < 45:
             self.logger.warning(
-                f"Script duration {script.total_duration}s is outside ideal range (50-60s)"
+                f"⚠️  Script estimated duration {script.total_duration}s is on the SHORT side "
+                f"(actual voice likely ~{estimated_actual:.0f}s). May underperform."
+            )
+        elif script.total_duration > 55:
+            self.logger.warning(
+                f"⚠️  Script estimated duration {script.total_duration}s is on the LONG side "
+                f"(actual voice likely ~{estimated_actual:.0f}s). Close to 60s limit."
+            )
+
+        # Validate scene count (flexible)
+        if len(script.scenes) < 6:
+            self.logger.warning(
+                f"Script has only {len(script.scenes)} scenes. This might be too brief to be informative."
+            )
+        elif len(script.scenes) > 15:
+            self.logger.warning(
+                f"Script has {len(script.scenes)} scenes. This might be too fragmented."
             )
 
         # Validate no forbidden intros
@@ -423,8 +574,33 @@ The Wikipedia source will be cited. Any inaccuracies will damage credibility."""
             if forbidden.lower() in first_voiceover:
                 self.logger.warning(f"Script contains forbidden intro: '{forbidden}'")
 
+        # Validate natural ending (no CTA)
+        if script.scenes:
+            last_voiceover = script.scenes[-1].voiceover.lower()
+            cta_indicators = ['what do you', 'did you know', 'do you think', 'let me know',
+                            'comment below', 'tell me', 'your thoughts']
+            for indicator in cta_indicators:
+                if indicator in last_voiceover:
+                    self.logger.warning(
+                        f"Final scene contains CTA language ('{indicator}'). "
+                        "Should end naturally like a documentary, not with engagement bait."
+                    )
+                    break
+
+            # Check for question mark in last scene
+            if '?' in script.scenes[-1].voiceover:
+                self.logger.warning(
+                    "Final scene ends with a question. Should be a powerful statement instead."
+                )
+
         # Generate YouTube metadata (includes source citation)
         script.youtube_metadata = self.generate_youtube_metadata(script)
+
+        # Generate AI-based BGM prompt (context-aware)
+        script.bgm_prompt = self.generate_bgm_prompt(script)
+
+        # Generate AI-based SFX prompts for all scenes
+        self.generate_sfx_prompts(script)
 
         self.logger.info(
             f"Generated verified script: '{script.title}' "
@@ -560,19 +736,69 @@ Return ONLY the refined prompt, nothing else."""
         self.logger.info("Visual prompt refined successfully")
         return refined
 
-    def enhance_bgm_prompt(self, mood: str) -> str:
+    def generate_bgm_prompt(self, script: Script) -> str:
         """
-        Enhance the BGM mood description for TangoFlux.
+        Generate a context-aware BGM prompt using AI based on the entire script.
 
         Args:
-            mood: Original mood description from script
+            script: The complete script with all scenes
 
         Returns:
-            Enhanced prompt optimized for AI music generation
+            AI-generated BGM prompt optimized for TangoFlux
         """
-        # Add quality keywords for TangoFlux
-        # IMPORTANT: Explicitly exclude vocals and screaming sounds
-        enhanced = (
+        self.logger.info("Generating AI-based BGM prompt...")
+
+        # Compile script summary for context
+        scene_summaries = []
+        for scene in script.scenes[:5]:  # First 5 scenes for context
+            scene_summaries.append(f"Scene {scene.id}: {scene.voiceover[:100]}")
+
+        user_prompt = f"""Generate a detailed background music prompt for an AI music generator (TangoFlux).
+
+SCRIPT CONTEXT:
+Title: {script.title}
+Topic: {script.topic}
+Original BGM Mood: {script.bgm_mood}
+Number of Scenes: {len(script.scenes)}
+Total Duration: {script.total_duration} seconds
+
+SAMPLE SCENES:
+{chr(10).join(scene_summaries)}
+
+REQUIREMENTS:
+1. Create a specific, evocative music prompt that matches the mood and era of this historical event
+2. Include musical style, instruments, tempo, and emotional qualities
+3. The music should support narration (documentary style)
+4. Must be instrumental only (no vocals, no singing, no human voices)
+5. Should build subtle tension appropriate to dark history content
+6. Consider the time period of the event for instrumentation choices
+
+OUTPUT: Return ONLY the prompt text (2-3 sentences), nothing else. No quotes, no explanation."""
+
+        try:
+            response = self._call_gpt(
+                "You are an expert film composer who creates evocative background music descriptions for AI music generation.",
+                user_prompt
+            )
+            bgm_prompt = response.strip().strip('"\'')
+
+            # Add essential quality keywords
+            enhanced = (
+                f"{bgm_prompt}, "
+                "instrumental only, no vocals, no singing, no screaming, no human voices, "
+                "professional film score quality, suitable for documentary narration"
+            )
+
+            self.logger.info(f"Generated BGM prompt: {enhanced[:80]}...")
+            return enhanced
+
+        except Exception as e:
+            self.logger.warning(f"Failed to generate AI BGM prompt: {e}, using fallback")
+            return self._fallback_bgm_prompt(script.bgm_mood)
+
+    def _fallback_bgm_prompt(self, mood: str) -> str:
+        """Fallback BGM prompt if AI generation fails."""
+        return (
             f"{mood}, "
             "cinematic dark ambient, "
             "professional film score quality, "
@@ -582,40 +808,121 @@ Return ONLY the refined prompt, nothing else."""
             "suitable for documentary narration"
         )
 
-        return enhanced
+    def generate_sfx_prompts(self, script: Script) -> None:
+        """
+        Generate AI-based SFX prompts for all scenes with SFX.
+
+        This method modifies the script.scenes in place, adding sfx_prompt
+        to each scene that has an sfx category.
+
+        Args:
+            script: The complete script (modified in place)
+        """
+        scenes_with_sfx = [s for s in script.scenes if s.sfx]
+        if not scenes_with_sfx:
+            self.logger.info("No scenes with SFX to process")
+            return
+
+        self.logger.info(f"Generating AI-based SFX prompts for {len(scenes_with_sfx)} scenes...")
+
+        # Build context for all SFX prompts at once
+        sfx_requests = []
+        for scene in scenes_with_sfx:
+            sfx_requests.append({
+                "scene_id": scene.id,
+                "sfx_category": scene.sfx,
+                "voiceover": scene.voiceover,
+                "visual_prompt": scene.visual_prompt,
+            })
+
+        user_prompt = f"""Generate specific sound effect prompts for an AI audio generator (TangoFlux).
+
+SCRIPT CONTEXT:
+Title: {script.title}
+Topic: {script.topic}
+Era/Setting: Based on the script topic
+
+SCENES REQUIRING SFX:
+{json.dumps(sfx_requests, indent=2)}
+
+REQUIREMENTS:
+1. For each scene, create a detailed, context-aware SFX prompt
+2. The SFX should match what's happening in the voiceover and visual
+3. Consider the era/setting of the historical event
+4. Each prompt should be 10-20 words describing the exact sound
+5. Make each prompt unique to its scene context, not generic
+6. Include qualities like: distance, intensity, echo, texture, environment
+
+EXAMPLES of good prompts:
+- For "gunshot" in WWI scene: "distant rifle shot echoing across muddy battlefield, shell casings, 1917 military"
+- For "rain" in tragic scene: "heavy melancholic rain on old cobblestones, water dripping from eaves, sorrowful atmosphere"
+- For "explosion" in disaster scene: "massive distant explosion, rumbling shockwave, debris falling, aftermath silence"
+
+OUTPUT: Return ONLY a JSON object mapping scene_id to sfx_prompt:
+{{"1": "prompt for scene 1", "3": "prompt for scene 3", ...}}"""
+
+        try:
+            response = self._call_gpt(
+                "You are a professional foley artist and sound designer who creates detailed sound effect descriptions for AI audio generation.",
+                user_prompt
+            )
+
+            # Clean and parse response
+            response = response.strip()
+            if response.startswith("```"):
+                lines = response.split('\n')
+                start_idx = 1
+                end_idx = len(lines)
+                for i in range(len(lines) - 1, 0, -1):
+                    if lines[i].strip() == "```":
+                        end_idx = i
+                        break
+                response = '\n'.join(lines[start_idx:end_idx])
+
+            sfx_prompts = json.loads(response)
+
+            # Apply prompts to scenes
+            for scene in script.scenes:
+                if scene.sfx:
+                    scene_id_str = str(scene.id)
+                    if scene_id_str in sfx_prompts:
+                        scene.sfx_prompt = sfx_prompts[scene_id_str]
+                        self.logger.info(f"Scene {scene.id} SFX prompt: {scene.sfx_prompt[:50]}...")
+                    else:
+                        # Fallback for missing prompts
+                        scene.sfx_prompt = self._fallback_sfx_prompt(scene)
+                        self.logger.warning(f"Scene {scene.id}: Using fallback SFX prompt")
+
+        except Exception as e:
+            self.logger.warning(f"Failed to generate AI SFX prompts: {e}, using fallbacks")
+            for scene in script.scenes:
+                if scene.sfx:
+                    scene.sfx_prompt = self._fallback_sfx_prompt(scene)
+
+    def _fallback_sfx_prompt(self, scene: Scene) -> str:
+        """Generate a fallback SFX prompt based on scene context."""
+        sfx = scene.sfx or "ambient"
+        voiceover_excerpt = scene.voiceover[:50] if scene.voiceover else ""
+        return f"{sfx} sound effect matching: {voiceover_excerpt}, cinematic quality, professional foley"
 
     def get_sfx_prompt_for_scene(self, scene: Scene) -> Optional[str]:
         """
-        Generate a detailed SFX prompt for TangoFlux based on scene context.
+        Get the SFX prompt for a scene.
+
+        If an AI-generated sfx_prompt exists, use it. Otherwise generate a basic one.
 
         Args:
             scene: Scene object
 
         Returns:
-            Detailed SFX prompt or None if no SFX needed
+            SFX prompt or None if no SFX needed
         """
         if not scene.sfx:
             return None
 
-        # Map SFX categories to detailed prompts
-        sfx_prompts = {
-            "gunshot": "single loud gunshot, rifle crack, echoing in distance, dramatic",
-            "whoosh": "fast cinematic whoosh, air rushing, dramatic transition sound",
-            "ambience": "dark atmospheric ambient, eerie environmental sound, subtle tension",
-            "rain": "heavy rain falling, raindrops on surface, storm ambience, melancholic",
-            "wind": "howling wind, cold breeze, wind through abandoned building",
-            "thunder": "deep rolling thunder, distant storm, ominous rumble",
-            "crowd_panic": "distant panicked crowd, chaotic voices, emergency sounds",
-            "city_rumble": "urban city ambience, distant traffic, 1900s city sounds",
-            "impact": "heavy impact sound, dramatic thud, weighty collision",
-            "explosion": "distant explosion, muffled blast, rumbling aftermath",
-            "paper": "old paper rustling, documents being handled, archival sounds",
-            "footsteps": "slow deliberate footsteps, boots on stone, approaching",
-            "fire": "crackling fire, flames burning, fireplace ambience",
-            "water": "water flowing, river stream, water dripping",
-            "door": "old door creaking open slowly, wooden hinges, eerie",
-            "clock": "grandfather clock ticking, pendulum swing, time passing",
-            "heartbeat": "slow tense heartbeat, pulse increasing, dramatic tension",
-        }
+        # Return AI-generated prompt if available
+        if scene.sfx_prompt:
+            return scene.sfx_prompt
 
-        return sfx_prompts.get(scene.sfx, f"{scene.sfx} sound effect, cinematic quality")
+        # Fallback to basic prompt
+        return self._fallback_sfx_prompt(scene)

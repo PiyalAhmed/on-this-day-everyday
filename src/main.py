@@ -37,7 +37,8 @@ from utils import (
 from director import Director, Script, YouTubeMetadata
 from audio_engine import AudioEngine
 from visual_engine import VisualEngine
-from editor import Editor
+from editor import Editor, CaptionWord
+from studio_caption_generator import generate_captions, captions_to_srt, load_whisper_model
 
 
 class Chronos:
@@ -92,12 +93,42 @@ class Chronos:
         ensure_directories(self.config)
         clean_temp_directory(self.config)
 
-        progress = ProgressTracker(9, "Video Generation")
+        progress = ProgressTracker(10, "Video Generation")  # Added caption generation step
 
         try:
             # Step 1: Generate Viral Script with YouTube Metadata
+            # Auto-retry if duration validation fails (too short/long)
             progress.update("Generating viral script with GPT-4o")
-            script = self.director.generate_script(specific_event)
+
+            MAX_SCRIPT_ATTEMPTS = 3
+            script = None
+
+            for attempt in range(1, MAX_SCRIPT_ATTEMPTS + 1):
+                try:
+                    self.logger.info(f"Script generation attempt {attempt}/{MAX_SCRIPT_ATTEMPTS}")
+                    script = self.director.generate_script(specific_event)
+
+                    # If we got here, validation passed
+                    self.logger.info(f"✓ Script validated successfully on attempt {attempt}")
+                    break
+
+                except ValueError as e:
+                    # Duration validation failed
+                    if attempt < MAX_SCRIPT_ATTEMPTS:
+                        self.logger.warning(f"Attempt {attempt} failed: {e}")
+                        self.logger.info(f"Regenerating script (attempt {attempt + 1}/{MAX_SCRIPT_ATTEMPTS})...")
+                        continue
+                    else:
+                        # Final attempt failed
+                        self.logger.error(f"Failed to generate valid script after {MAX_SCRIPT_ATTEMPTS} attempts")
+                        raise ValueError(
+                            f"Script generation failed after {MAX_SCRIPT_ATTEMPTS} attempts. "
+                            f"Last error: {e}"
+                        )
+
+            if not script:
+                raise ValueError("Failed to generate script")
+
             self._log_script_summary(script)
 
             # Save script to temp for resume functionality
@@ -110,11 +141,85 @@ class Chronos:
             # Step 3: Get actual voiceover durations (sync video to audio)
             progress.update("Calculating scene durations from voiceovers")
             actual_scene_durations = []
-            for vo_path in voiceover_paths:
+            for i, (scene, vo_path) in enumerate(zip(script.scenes, voiceover_paths)):
                 vo_duration = self.audio_engine.get_audio_duration(vo_path)
                 actual_scene_durations.append(vo_duration)
+                # Store actual duration in scene object
+                scene.actual_duration = vo_duration
 
-            self.logger.info(f"Scene durations (voice): {[f'{d:.1f}s' for d in actual_scene_durations]}")
+            self.logger.info(f"Scene durations (actual voice): {[f'{d:.1f}s' for d in actual_scene_durations]}")
+            total_voice_duration = sum(actual_scene_durations)
+            self.logger.info(f"Total voice duration: {total_voice_duration:.1f}s (estimated was {script.total_duration}s)")
+
+            # CRITICAL VALIDATION: Check actual voice duration before expensive operations
+            # This catches edge cases where GPT estimates were off
+            if total_voice_duration < 40:
+                raise ValueError(
+                    f"❌ VOICEOVER TOO SHORT: Actual voice duration is {total_voice_duration:.1f}s "
+                    f"(below 40s minimum). This video will underperform. "
+                    f"Aborting before expensive image generation. Please regenerate."
+                )
+            elif total_voice_duration > 60:
+                raise ValueError(
+                    f"❌ VOICEOVER TOO LONG: Actual voice duration is {total_voice_duration:.1f}s "
+                    f"(exceeds 60s YouTube Shorts limit). "
+                    f"Aborting before expensive image generation. Please regenerate."
+                )
+            elif total_voice_duration < 45:
+                self.logger.warning(
+                    f"⚠️  Actual voice duration {total_voice_duration:.1f}s is on the SHORT side. "
+                    f"May underperform, but within acceptable range. Continuing..."
+                )
+            elif total_voice_duration > 58:
+                self.logger.warning(
+                    f"⚠️  Actual voice duration {total_voice_duration:.1f}s is on the LONG side. "
+                    f"Close to 60s limit, but acceptable. Continuing..."
+                )
+            else:
+                self.logger.info(f"✓ Voice duration {total_voice_duration:.1f}s is in optimal range (45-58s)")
+
+            # Step 3.5: Generate Studio-Quality Captions with Whisper Timing
+            progress.update("Generating studio-quality captions with accurate timing")
+            self.logger.info("Generating studio-quality captions for all scenes...")
+
+            # Load Whisper model once for all scenes
+            whisper_model = load_whisper_model("base")
+
+            # Generate captions for each scene
+            all_caption_words = []
+            current_time_offset = 0.0
+
+            for scene, vo_path, vo_duration in zip(script.scenes, voiceover_paths, actual_scene_durations):
+                # Generate captions using Whisper word timestamps (syncs with actual speech)
+                # Use 25 chars max to prevent overflow on narrow screens (YouTube Shorts)
+                captions = generate_captions(
+                    audio_path=str(vo_path),
+                    script_text=scene.voiceover,  # TTS-friendly from GPT-4
+                    max_chars_per_line=25,  # Safe limit prevents caption overflow
+                    model=whisper_model
+                )
+
+                # Convert to CaptionWord format expected by Editor
+                for caption in captions:
+                    # Split caption text into words and estimate timing
+                    words_in_caption = caption.text.split()
+                    word_duration = (caption.end - caption.start) / len(words_in_caption)
+
+                    for i, word in enumerate(words_in_caption):
+                        word_start = current_time_offset + caption.start + (i * word_duration)
+                        word_end = word_start + word_duration
+
+                        caption_word = CaptionWord(
+                            word=word,  # Already uppercase, no punctuation
+                            start=word_start,
+                            end=word_end
+                        )
+                        all_caption_words.append(caption_word)
+
+                current_time_offset += vo_duration
+                self.logger.info(f"  Scene {scene.id}: {len(captions)} caption segments")
+
+            self.logger.info(f"✓ Generated {len(all_caption_words)} caption words with simple distribution")
 
             # Add 2s buffer to the LAST scene for smooth ending
             # This extends the animation after voiceover ends, with BGM continuing
@@ -136,7 +241,8 @@ class Chronos:
 
             # Step 4: Generate Background Music with TangoFlux
             progress.update("Generating AI background music with TangoFlux")
-            bgm_prompt = self.director.enhance_bgm_prompt(script.bgm_mood)
+            # Use AI-generated BGM prompt if available, otherwise fallback
+            bgm_prompt = script.bgm_prompt if script.bgm_prompt else self.director._fallback_bgm_prompt(script.bgm_mood)
             bgm_path = self.audio_engine.generate_bgm(bgm_prompt, duration=bgm_duration)
 
             # Step 5: Generate Dynamic SFX with TangoFlux
@@ -184,6 +290,7 @@ class Chronos:
                 processed_scenes,
                 final_audio_path,
                 voice_path,
+                caption_words=all_caption_words,  # Use smart captions with forced alignment
             )
 
             # Get output paths based on YouTube title (organized by date folder)
@@ -247,15 +354,18 @@ class Chronos:
             'title': script.title,
             'topic': script.topic,
             'bgm_mood': script.bgm_mood,
+            'bgm_prompt': script.bgm_prompt,  # AI-generated BGM prompt
             'source_url': script.source_url,
             'source_title': script.source_title,
             'scenes': [
                 {
                     'id': s.id,
-                    'duration': s.duration,
+                    'duration': s.duration,  # Estimated duration from GPT
+                    'actual_duration': s.actual_duration,  # Actual duration from generated voice
                     'voiceover': s.voiceover,
                     'visual_prompt': s.visual_prompt,
                     'sfx': s.sfx,
+                    'sfx_prompt': s.sfx_prompt,  # AI-generated SFX prompt
                 }
                 for s in script.scenes
             ],
@@ -276,6 +386,8 @@ class Chronos:
         """
         Save YouTube metadata to a JSON file for auto-upload integration.
 
+        Includes full scene data with AI-generated prompts for traceability.
+
         Args:
             script: Script with YouTube metadata
             video_path: Path to the generated video
@@ -294,6 +406,10 @@ class Chronos:
                 hashtags=['#DarkHistory', '#Shorts'],
             )
 
+        # Calculate actual duration from scene data
+        actual_durations = [s.actual_duration for s in script.scenes if s.actual_duration is not None]
+        total_actual_duration = sum(actual_durations) if actual_durations else script.total_duration
+
         # Build the metadata dictionary for YouTube upload
         youtube_data = {
             "title": metadata.title,
@@ -305,7 +421,8 @@ class Chronos:
             "shorts": True,
             "script_title": script.title,
             "script_topic": script.topic,
-            "duration_seconds": script.total_duration,
+            "duration_seconds": int(total_actual_duration),  # Actual total duration from voice
+            "estimated_duration": script.total_duration,  # Original GPT estimate
             "generated_at": datetime.now().isoformat(),
             "video_file": str(video_path),
             "video_filename": video_path.name,  # Just the filename for easy reference
@@ -314,6 +431,22 @@ class Chronos:
             "source_url": script.source_url,
             "source_title": script.source_title,
             "fact_checked": script.source_url is not None,
+            # AI-generated audio prompts
+            "bgm_mood": script.bgm_mood,
+            "bgm_prompt": script.bgm_prompt,
+            # Full scene data with AI-generated prompts for traceability
+            "scenes": [
+                {
+                    "id": s.id,
+                    "duration": s.duration,  # Estimated duration from GPT
+                    "actual_duration": s.actual_duration,  # Actual duration from generated voice
+                    "voiceover": s.voiceover,
+                    "visual_prompt": s.visual_prompt,
+                    "sfx": s.sfx,
+                    "sfx_prompt": s.sfx_prompt,
+                }
+                for s in script.scenes
+            ],
         }
 
         with open(metadata_path, 'w') as f:

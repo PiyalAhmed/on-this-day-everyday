@@ -67,3 +67,8 @@ ext_weights/
 
 # Jupyter
 .ipynb_checkpoints/
+
+# YouTube OAuth tokens (stored locally for development)
+youtube_tokens.json
+client_secrets.json
+credentials.json

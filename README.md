@@ -5,11 +5,13 @@ Fully automated Python application that produces studio-quality YouTube Shorts (
 ## Features
 
 - **AI Script Generation**: GPT-4o generates dramatic historical scripts in TOON format
+- **TTS-Friendly Normalization**: Automatic text conversion for natural pronunciation ("217 km/h" → "217 kilometers per hour")
 - **Cinematic Visuals**: DALL-E 3 generates vertical images with Ken Burns animation
 - **Professional Audio**: MusicGen-Large for BGM, ElevenLabs for narration
-- **Karaoke Captions**: Word-level highlighting with faster-whisper
+- **Smart Captions**: Forced alignment with keyword-aware breaking (no transcription errors)
 - **Film Look**: Vignette, film grain overlays, and color grading
 - **Apple Silicon Optimized**: MPS acceleration for local inference
+- **Video Regeneration**: Reuse expensive images, fix captions/voice without full regeneration
 
 ## Requirements
 
