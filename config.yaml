@@ -4,10 +4,20 @@
 
 # API Keys (Required)
 api:
+  # Choose your AI provider: "openai" or "gemini"
+  provider: "gemini"  # Switch between "openai" and "gemini"
+
   openai:
     api_key: "${OPENAI_API_KEY}"  # Set via environment variable or replace directly
     model: "gpt-4o"
     dalle_model: "dall-e-3"
+    dalle_size: "1024x1792"  # Vertical for YouTube Shorts
+    dalle_quality: "hd"
+
+  gemini:
+    api_key: "${GEMINI_API_KEY}"
+    model: "models/gemini-3-flash-preview"  # Gemini 3 Flash for text generation
+    imagen_model: "gemini-3-pro-image-preview"  # Nano Banana Pro 3 for image generation
 
   elevenlabs:
     api_key: "${ELEVENLABS_API_KEY}"  # Set via environment variable or replace directly
@@ -38,12 +48,6 @@ audio:
 
 # Visual Settings
 visual:
-  # DALL-E 3 Configuration
-  dalle:
-    size: "1024x1792"  # Vertical for YouTube Shorts
-    quality: "hd"
-    max_retries: 3
-
   # Ken Burns Effect
   ken_burns:
     zoom_start: 1.0

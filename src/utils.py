@@ -31,9 +31,18 @@ load_dotenv(PROJECT_ROOT / ".env")
 @dataclass
 class APIConfig:
     """API configuration settings."""
+    provider: str  # "openai" or "gemini"
+    # OpenAI
     openai_api_key: str
     openai_model: str
     dalle_model: str
+    dalle_size: str
+    dalle_quality: str
+    # Gemini
+    gemini_api_key: str
+    gemini_model: str
+    imagen_model: str
+    # ElevenLabs
     elevenlabs_api_key: str
     elevenlabs_voice_id: str
     elevenlabs_model_id: str
@@ -58,9 +67,6 @@ class AudioConfig:
 @dataclass
 class VisualConfig:
     """Visual processing configuration."""
-    dalle_size: str
-    dalle_quality: str
-    dalle_max_retries: int
     zoom_start: float
     zoom_end: float
     brightness: float
@@ -163,9 +169,18 @@ def load_config(config_path: Optional[Path] = None) -> Config:
     # Build API config with environment variable resolution
     api_section = raw_config['api']
     api_config = APIConfig(
+        provider=api_section.get('provider', 'gemini'),
+        # OpenAI
         openai_api_key=_resolve_env_vars(api_section['openai']['api_key']),
         openai_model=api_section['openai']['model'],
         dalle_model=api_section['openai']['dalle_model'],
+        dalle_size=api_section['openai']['dalle_size'],
+        dalle_quality=api_section['openai']['dalle_quality'],
+        # Gemini
+        gemini_api_key=_resolve_env_vars(api_section['gemini']['api_key']),
+        gemini_model=api_section['gemini']['model'],
+        imagen_model=api_section['gemini']['imagen_model'],
+        # ElevenLabs
         elevenlabs_api_key=_resolve_env_vars(api_section['elevenlabs']['api_key']),
         elevenlabs_voice_id=api_section['elevenlabs']['voice_id'],
         elevenlabs_model_id=api_section['elevenlabs']['model_id'],
@@ -190,9 +205,6 @@ def load_config(config_path: Optional[Path] = None) -> Config:
     # Build visual config
     visual_section = raw_config['visual']
     visual_config = VisualConfig(
-        dalle_size=visual_section['dalle']['size'],
-        dalle_quality=visual_section['dalle']['quality'],
-        dalle_max_retries=visual_section['dalle']['max_retries'],
         zoom_start=visual_section['ken_burns']['zoom_start'],
         zoom_end=visual_section['ken_burns']['zoom_end'],
         brightness=visual_section['color']['brightness'],

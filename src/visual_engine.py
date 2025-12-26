@@ -11,10 +11,10 @@ import asyncio
 import io
 from pathlib import Path
 from typing import Optional, Callable
+import base64
 
 import numpy as np
 from PIL import Image
-from openai import OpenAI
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 import requests
 
@@ -22,7 +22,7 @@ from utils import Config, get_logger, get_temp_path
 
 
 class ContentFilterError(Exception):
-    """Raised when DALL-E rejects a prompt due to content policy."""
+    """Raised when Gemini image generation rejects a prompt due to content policy."""
     pass
 
 
@@ -31,7 +31,7 @@ class VisualEngine:
     Visual generation and processing engine for Chronos.
 
     Handles:
-    - DALL-E 3 image generation with automatic prompt sanitization
+    - Gemini image generation (Nano Banana Pro 3) with automatic prompt sanitization
     - Ken Burns effect (zoom/pan) animation
     - Color grading and visual enhancements
     """
@@ -46,47 +46,117 @@ class VisualEngine:
         """
         self.config = config
         self.logger = get_logger()
-        self.client = OpenAI(api_key=config.api.openai_api_key)
         self.prompt_refiner = prompt_refiner
+
+        # Initialize the appropriate image generation provider
+        if config.api.provider == "gemini":
+            from google import genai
+            self.genai_client = genai.Client(api_key=config.api.gemini_api_key)
+            self.image_model = config.api.imagen_model
+            self.use_gemini = True
+        else:  # openai
+            from openai import OpenAI
+            self.openai_client = OpenAI(api_key=config.api.openai_api_key)
+            self.use_gemini = False
 
     @retry(
         stop=stop_after_attempt(3),
         wait=wait_exponential(multiplier=1, min=2, max=10),
         retry=retry_if_exception_type((requests.RequestException, TimeoutError)),
     )
-    def _generate_image_api(self, prompt: str) -> str:
+    def _generate_image_api(self, prompt: str) -> bytes:
         """
-        Call DALL-E 3 API to generate an image.
+        Call image generation API (supports both OpenAI DALL-E and Gemini).
 
         Args:
             prompt: Image generation prompt
 
         Returns:
-            URL of generated image
+            Image data as bytes
 
         Raises:
             ContentFilterError: If prompt is rejected by content filter
         """
         try:
-            response = self.client.images.generate(
-                model=self.config.api.dalle_model,
-                prompt=prompt,
-                size=self.config.visual.dalle_size,
-                quality=self.config.visual.dalle_quality,
-                n=1,
-            )
+            if self.use_gemini:
+                # Add explicit aspect ratio instruction for TRUE vertical format
+                # Emphasize portrait orientation to prevent landscape-to-portrait rotation
+                enhanced_prompt = (
+                    f"{prompt}\n\n"
+                    f"CRITICAL FRAMING REQUIREMENTS:\n"
+                    f"- Generate a TRUE VERTICAL PORTRAIT image (9:16 aspect ratio, 1080x1920 pixels)\n"
+                    f"- The scene MUST be composed for VERTICAL MOBILE VIEWING from the start\n"
+                    f"- Frame the subject VERTICALLY - with height/depth, NOT width\n"
+                    f"- Imagine you're holding a phone vertically - compose for that orientation\n"
+                    f"- DO NOT compose a horizontal/landscape scene and rotate it 90 degrees\n"
+                    f"- The camera angle should be natural for vertical framing (looking up/down, not side-to-side)\n"
+                    f"- Objects should be stacked VERTICALLY in the frame, not spread horizontally\n"
+                    f"- This is for YouTube Shorts/TikTok - genuine mobile-first portrait composition"
+                )
 
-            return response.data[0].url
+                # Generate image using Gemini
+                response = self.genai_client.models.generate_content(
+                    model=self.image_model,
+                    contents=enhanced_prompt,
+                )
+
+                # Extract image from response
+                for part in response.parts:
+                    if part.inline_data is not None:
+                        # Get the image bytes directly from inline_data
+                        image_data = part.inline_data.data
+
+                        # Convert bytes to PIL Image
+                        image = Image.open(io.BytesIO(image_data))
+
+                        # Check if image is actually vertical (height > width)
+                        width, height = image.size
+                        self.logger.debug(f"Generated image dimensions: {width}x{height}")
+
+                        # If image is horizontal (wider than tall), rotate it or crop it
+                        if width > height:
+                            self.logger.warning(
+                                f"⚠️  Image is horizontal ({width}x{height}). "
+                                f"Gemini generated landscape instead of portrait. Rotating..."
+                            )
+                            image = image.rotate(90, expand=True)
+
+                        # Resize to exact dimensions (1080x1920) while maintaining aspect ratio
+                        image = image.resize((1080, 1920), Image.Resampling.LANCZOS)
+
+                        # Convert to bytes
+                        img_byte_arr = io.BytesIO()
+                        image.save(img_byte_arr, format='PNG')
+                        return img_byte_arr.getvalue()
+
+                # If no image found in response
+                raise RuntimeError("No image data in Gemini response")
+
+            else:  # OpenAI DALL-E
+                response = self.openai_client.images.generate(
+                    model=self.config.api.dalle_model,
+                    prompt=prompt,
+                    size=self.config.api.dalle_size,
+                    quality=self.config.api.dalle_quality,
+                    n=1,
+                )
+
+                # Download image from URL
+                image_url = response.data[0].url
+                img_response = requests.get(image_url, timeout=60)
+                img_response.raise_for_status()
+
+                return img_response.content
 
         except Exception as e:
             error_str = str(e).lower()
-            if "content_policy" in error_str or "safety" in error_str or "rejected" in error_str:
+            if "content_policy" in error_str or "safety" in error_str or "rejected" in error_str or "blocked" in error_str:
                 raise ContentFilterError(f"Prompt rejected by content filter: {e}") from e
             raise
 
     def generate_image(self, prompt: str, scene_id: int) -> Path:
         """
-        Generate an image for a scene using DALL-E 3.
+        Generate an image for a scene (supports OpenAI DALL-E and Gemini).
 
         Includes automatic prompt sanitization if rejected by content filter.
 
@@ -105,18 +175,13 @@ class VisualEngine:
         for attempt in range(max_refinement_attempts + 1):
             try:
                 # Generate image
-                image_url = self._generate_image_api(current_prompt)
-
-                # Download image
-                self.logger.info(f"Downloading image for scene {scene_id}")
-                response = requests.get(image_url, timeout=60)
-                response.raise_for_status()
+                image_data = self._generate_image_api(current_prompt)
 
                 # Save image
                 output_path = get_temp_path(self.config, f"scene_{scene_id}.png")
 
                 with open(output_path, 'wb') as f:
-                    f.write(response.content)
+                    f.write(image_data)
 
                 self.logger.info(f"Image generated: {output_path}")
                 return output_path

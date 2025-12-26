@@ -15,7 +15,6 @@ from datetime import datetime
 from dataclasses import dataclass, field
 from typing import Optional
 
-from openai import OpenAI
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from utils import Config, get_logger
@@ -89,7 +88,7 @@ def parse_toon(toon_content: str) -> Script:
     Parse TOON format (TOML) into a Script object.
 
     Args:
-        toon_content: Raw TOML string from GPT-4o
+        toon_content: Raw TOML string from GPT-4o/Gemini
 
     Returns:
         Parsed Script object
@@ -102,8 +101,9 @@ def parse_toon(toon_content: str) -> Script:
     try:
         # Clean the content - remove markdown code blocks if present
         content = toon_content.strip()
+
+        # Remove markdown code fences
         if content.startswith("```"):
-            # Remove opening code fence
             lines = content.split('\n')
             start_idx = 1 if lines[0].startswith("```") else 0
             # Find closing fence
@@ -113,6 +113,42 @@ def parse_toon(toon_content: str) -> Script:
                     end_idx = i
                     break
             content = '\n'.join(lines[start_idx:end_idx])
+
+        # Additional cleaning for Gemini responses
+        # Remove any remaining markdown artifacts
+        content = content.replace("```toml", "").replace("```", "").strip()
+
+        # Fix common TOML formatting issues from LLMs
+        lines = content.split('\n')
+        cleaned_lines = []
+        for line in lines:
+            # Ensure table headers are on their own line
+            if '[[scenes]]' in line and line.strip() != '[[scenes]]':
+                # Split if there's content after [[scenes]]
+                cleaned_lines.append('[[scenes]]')
+                remainder = line.replace('[[scenes]]', '').strip()
+                if remainder:
+                    cleaned_lines.append(remainder)
+            else:
+                cleaned_lines.append(line)
+
+        content = '\n'.join(cleaned_lines)
+
+        # Validate TOML completeness before parsing
+        # Check for unterminated strings (common Gemini truncation issue)
+        if content.count('"') % 2 != 0:
+            raise ValueError("Incomplete TOML: Unterminated string detected (response may be truncated)")
+
+        # Check if content ends abruptly (should have complete scenes)
+        if not content.strip().endswith('"') and not content.strip().endswith(']'):
+            raise ValueError("Incomplete TOML: Content appears truncated")
+
+        # Debug: Save the cleaned content for inspection
+        try:
+            with open('/Users/piyal/dev/chronous/temp/debug_toml.txt', 'w') as f:
+                f.write(content)
+        except:
+            pass
 
         data = toml.loads(content)
 
@@ -275,17 +311,25 @@ Choose ONE consistent style and use it for EVERY visual_prompt:
 - "Sepia-toned daguerreotype, Victorian era photography, aged paper texture, antique feel"
 - "Atmospheric photorealism, muted desaturated colors, heavy film grain, 8K cinematic detail"
 
-VISUAL PROMPT EXAMPLES:
+VISUAL COMPOSITION FOR VERTICAL MOBILE FORMAT (CRITICAL):
+- ALL prompts MUST be composed for TRUE VERTICAL framing (phone held vertically)
+- Frame subjects with VERTICAL depth (foreground-to-background, top-to-bottom)
+- Use camera angles that work naturally in portrait: low angle looking UP, high angle looking DOWN
+- Stack visual elements VERTICALLY, not horizontally (e.g., "sky at top, subject in middle, ground at bottom")
+- Avoid wide panoramic scenes that would need horizontal framing
+- Think: "Would this look natural on a vertically-held phone?"
+
+VISUAL PROMPT EXAMPLES (VERTICAL COMPOSITION):
 FOR PLANE CRASH STORY:
-- Scene showing crash: "Commercial airplane nosediving through storm clouds, dramatic angle from below, lightning illuminating fuselage, atmospheric photorealism, vertical composition, 9:16 aspect ratio"
-- Scene showing pilots: "View from behind two pilots in cockpit, looking out windshield at stormy sky ahead, instrument panel glowing, tense atmosphere, atmospheric photorealism, vertical composition, 9:16 aspect ratio"
-- Scene showing wreckage: "Airplane wreckage scattered across ocean surface, debris floating on dark water, search lights from above, atmospheric photorealism, vertical composition, 9:16 aspect ratio"
+- Scene showing crash: "Dramatic low angle looking UP at commercial airplane nosediving through storm clouds above, lightning illuminating fuselage in upper frame, dark ground visible below, atmospheric photorealism, portrait orientation, vertical 9:16 mobile format"
+- Scene showing pilots: "POV from behind pilots in cockpit, looking UP through windshield at stormy sky filling upper frame, instrument panel glowing in lower frame, vertical depth composition, atmospheric photorealism, portrait orientation, vertical 9:16 mobile format"
+- Scene showing wreckage: "High angle looking DOWN at airplane wreckage in water, debris scattered from top to bottom of vertical frame, search lights illuminating from above, vertical composition, atmospheric photorealism, portrait orientation, vertical 9:16 mobile format"
 - NOT: "Ship sinking in water" (WRONG - story is about plane, not ship!)
-- NOT: "Two pilots facing camera in cockpit" (WRONG camera angle - should see their backs)
+- NOT: "Wide side view of airplane" (WRONG - too horizontal, use vertical angle instead)
 
 FOR SHIP DISASTER STORY:
 - Show the SHIP in every scene, not random boats or planes
-- "Massive ocean liner tilting in stormy seas, waves crashing against hull, passengers on deck, atmospheric photorealism, vertical composition, 9:16 aspect ratio"
+- "Low angle looking UP at massive ocean liner towering above, tilting to one side, waves crashing at bottom of frame, passengers visible on upper decks at top, vertical composition emphasizing ship's height, atmospheric photorealism, portrait orientation, vertical 9:16 mobile format"
 
 OUTPUT FORMAT:
 Output your script in TOON format (TOML):
@@ -322,7 +366,8 @@ CONSTRAINTS - OPTIMIZED FOR VIRAL YOUTUBE SHORTS:
 - NEVER go below 45 seconds (underperforms) or above 58 seconds (risks getting cut off)
 - Number of scenes: FLEXIBLE - typically 9-11 scenes work best for this duration
 - DO NOT specify exact durations - let content dictate natural pacing
-- Visual prompts MUST include "vertical composition, 9:16 aspect ratio"
+- Visual prompts MUST include "portrait orientation, vertical 9:16 mobile format"
+- Visual prompts should emphasize HEIGHT over WIDTH (taller than wide)
 - Visual prompts MUST show the EXACT subject from the voiceover (plane=plane, ship=ship)
 - Visual prompts MUST have LOGICAL camera angles (no impossible perspectives)
 - BGM mood should include "dark, cinematic, tension-building, subtle"
@@ -381,12 +426,44 @@ Output as JSON:
             config: Application configuration
         """
         self.config = config
-        self.client = OpenAI(api_key=config.api.openai_api_key)
         self.logger = get_logger()
         self.fact_checker = FactChecker()
 
-    def _get_date_prompt(self) -> str:
-        """Get the current date formatted for the prompt."""
+        # Initialize the appropriate AI provider
+        if config.api.provider == "gemini":
+            from google import genai
+            self.genai_client = genai.Client(api_key=config.api.gemini_api_key)
+            self.gemini_model = config.api.gemini_model
+            self.use_gemini = True
+        else:  # openai
+            from openai import OpenAI
+            self.client = OpenAI(api_key=config.api.openai_api_key)
+            self.use_gemini = False
+
+    def _get_date_prompt(self, target_date: Optional[str] = None) -> str:
+        """
+        Get the date formatted for the prompt.
+
+        Args:
+            target_date: Optional date in MM-DD format (e.g., "12-20")
+
+        Returns:
+            Formatted date string (e.g., "December 20")
+        """
+        if target_date:
+            try:
+                # Parse MM-DD format
+                month, day = target_date.split('-')
+                month_num = int(month)
+                day_num = int(day)
+
+                # Create a date object (year doesn't matter for "on this day" content)
+                from datetime import date
+                temp_date = date(2000, month_num, day_num)
+                return temp_date.strftime("%B %d")  # e.g., "December 20"
+            except (ValueError, IndexError) as e:
+                self.logger.warning(f"Invalid date format '{target_date}', using today's date instead")
+
         today = datetime.now()
         return today.strftime("%B %d")  # e.g., "December 16"
 
@@ -396,38 +473,81 @@ Output as JSON:
     )
     def _call_gpt(self, system_prompt: str, user_prompt: str) -> str:
         """
-        Make a GPT-4o API call with retry logic.
+        Make an AI API call with retry logic (supports both OpenAI and Gemini).
 
         Args:
             system_prompt: The system message
             user_prompt: The user message to send
 
         Returns:
-            GPT-4o response text
+            AI response text
         """
-        self.logger.info("Calling GPT-4o...")
+        if self.use_gemini:
+            self.logger.info("Calling Gemini...")
 
-        response = self.client.chat.completions.create(
-            model=self.config.api.openai_model,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=0.85,  # Slightly higher for creativity
-            max_tokens=2500,
-        )
+            # Combine system and user prompts for Gemini
+            full_prompt = f"{system_prompt}\n\n{user_prompt}"
 
-        return response.choices[0].message.content
+            response = self.genai_client.models.generate_content(
+                model=self.gemini_model,
+                contents=full_prompt,
+                config={
+                    "temperature": 0.85,
+                    "max_output_tokens": 4096,  # Increased to prevent truncation
+                }
+            )
 
-    def generate_script(self, specific_event: Optional[str] = None) -> Script:
+            # Check for truncation
+            if hasattr(response.candidates[0], 'finish_reason'):
+                finish_reason = str(response.candidates[0].finish_reason)
+                if 'MAX_TOKENS' in finish_reason or 'LENGTH' in finish_reason:
+                    self.logger.warning(f"⚠️  Response may be truncated. Finish reason: {finish_reason}")
+
+            # Extract text from all text parts, skipping thought_signature
+            text_parts = []
+            for part in response.candidates[0].content.parts:
+                # Skip thought_signature parts - only get actual text output
+                part_dict = part if isinstance(part, dict) else part.__dict__ if hasattr(part, '__dict__') else {}
+
+                # Check if this is a thought_signature part (skip it)
+                if 'thought_signature' in str(type(part)).lower():
+                    continue
+
+                if hasattr(part, 'text') and part.text:
+                    text_parts.append(part.text)
+
+            full_text = ''.join(text_parts) if text_parts else response.text
+
+            # Additional cleanup: sometimes response.text is better
+            if not full_text or len(full_text) < 100:
+                full_text = response.text
+
+            return full_text
+        else:
+            self.logger.info("Calling OpenAI...")
+
+            response = self.client.chat.completions.create(
+                model=self.config.api.openai_model,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                temperature=0.85,  # Slightly higher for creativity
+                max_tokens=2500,
+            )
+
+            return response.choices[0].message.content
+
+    def generate_script(self, specific_event: Optional[str] = None, target_date: Optional[str] = None) -> Script:
         """
-        Generate a viral-optimized script for today's historical event.
+        Generate a viral-optimized script for a historical event.
 
         IMPORTANT: All content is verified through Wikipedia API to ensure
         100% factual accuracy. No hallucinated events are allowed.
 
         Args:
             specific_event: Optional specific event to cover (overrides auto-selection)
+            target_date: Optional target date in MM-DD format (e.g., "12-20")
 
         Returns:
             Parsed Script object ready for production
@@ -435,8 +555,21 @@ Output as JSON:
         Raises:
             ValueError: If script generation or parsing fails, or no verified event found
         """
-        date_str = self._get_date_prompt()
+        date_str = self._get_date_prompt(target_date)
         verified_event: Optional[VerifiedEvent] = None
+
+        # Parse target_date to get month and day
+        month = None
+        day = None
+        if target_date:
+            try:
+                month, day = target_date.split('-')
+                month = int(month)
+                day = int(day)
+            except (ValueError, IndexError):
+                self.logger.warning(f"Invalid date format '{target_date}', using today's date")
+                month = None
+                day = None
 
         if specific_event:
             # User specified an event - verify it through Wikipedia
@@ -452,7 +585,7 @@ Output as JSON:
         if not verified_event:
             # Get a verified event from Wikipedia's "On This Day" API
             self.logger.info(f"Fetching verified historical events for {date_str}...")
-            verified_event = self.fact_checker.get_verified_event_for_today()
+            verified_event = self.fact_checker.get_verified_event_for_today(month, day)
 
             if not verified_event:
                 raise ValueError(
@@ -498,14 +631,17 @@ STRUCTURE (FLEXIBLE - use as many scenes as needed):
 - Ending: Natural conclusion - powerful statement (NO question, NO CTA)
 
 DURATION REQUIREMENTS (CRITICAL - READ CAREFULLY):
-- Target: 48-55 seconds of TOTAL estimated script duration
-- This is CRITICAL: Scripts under 40s will be REJECTED, over 58s will be REJECTED
-- Your estimates should be conservative - actual voice is usually 10-20% longer
-- Each scene: estimate 4-6 seconds per scene (typical for dense, fact-rich content)
+- Target: 18-22 seconds of TOTAL estimated script duration
+- This is CRITICAL: Scripts under 16s will be REJECTED, over 23s will be REJECTED
+- IMPORTANT: Actual voice duration is 2.5-3x LONGER than your estimates!
+- Your 20s estimate will become ~55s actual voice - plan accordingly
+- Each scene: estimate 2-3 seconds per scene (will become ~6-8s actual)
 - You MUST include a "duration" field for each scene (estimated seconds)
-- DO NOT pad scenes to hit duration - maintain information density
-- If the story needs more time to be complete, use MORE scenes
-- If the story is naturally shorter, that's OK as long as it's above 48s total
+- Write ULTRA-CONCISE, punchy sentences - EVERY single word must count
+- Maximum 1 sentence per scene - absolutely NO multi-sentence scenes
+- Focus ONLY on the most critical facts - ruthlessly eliminate ALL filler
+- Better to have 7-9 ultra-short punchy scenes than 5-6 verbose ones
+- SHORTER IS BETTER - aim for 18-20s total, NOT 22-23s
 
 ENDING REQUIREMENT (CRITICAL):
 - The FINAL scene MUST be a natural story conclusion, NOT a forced question
@@ -531,28 +667,28 @@ The Wikipedia source will be cited. Viewers expect SUBSTANCE and COMPLETENESS, n
         script.source_title = verified_event.title
 
         # CRITICAL VALIDATION: Duration check BEFORE expensive API calls
-        # GPT estimates are usually 10-20% shorter than actual voice duration
-        # So we need to be conservative with the estimates
-        estimated_actual = script.total_duration * 1.15  # Add 15% buffer for voice generation
+        # AI estimates are typically 2.5-3x shorter than actual voice duration
+        # Account for this in validation with strict limits
+        estimated_actual = script.total_duration * 2.6  # Multiply by 2.6x for voice generation
 
-        if script.total_duration < 40:
+        if script.total_duration < 16:
             raise ValueError(
                 f"❌ SCRIPT TOO SHORT: Estimated {script.total_duration}s "
                 f"(likely ~{estimated_actual:.0f}s actual). "
                 f"This will be rejected at voice generation. Regenerating script..."
             )
-        elif script.total_duration > 58:
+        elif script.total_duration > 23:
             raise ValueError(
                 f"❌ SCRIPT TOO LONG: Estimated {script.total_duration}s "
                 f"(likely ~{estimated_actual:.0f}s actual, exceeds 60s YouTube Shorts limit). "
                 f"This will be rejected at voice generation. Regenerating script..."
             )
-        elif script.total_duration < 45:
+        elif script.total_duration < 18:
             self.logger.warning(
                 f"⚠️  Script estimated duration {script.total_duration}s is on the SHORT side "
                 f"(actual voice likely ~{estimated_actual:.0f}s). May underperform."
             )
-        elif script.total_duration > 55:
+        elif script.total_duration > 21:
             self.logger.warning(
                 f"⚠️  Script estimated duration {script.total_duration}s is on the LONG side "
                 f"(actual voice likely ~{estimated_actual:.0f}s). Close to 60s limit."

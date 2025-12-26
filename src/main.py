@@ -73,12 +73,13 @@ class Chronos:
         )
         self.editor = Editor(config)
 
-    def generate(self, specific_event: str = None) -> tuple[Path, Path]:
+    def generate(self, specific_event: str = None, target_date: str = None) -> tuple[Path, Path]:
         """
         Run the complete video generation pipeline.
 
         Args:
             specific_event: Optional specific historical event to cover
+            target_date: Optional target date in MM-DD format (e.g., "12-20" for December 20)
 
         Returns:
             Tuple of (video_path, metadata_path)
@@ -106,7 +107,7 @@ class Chronos:
             for attempt in range(1, MAX_SCRIPT_ATTEMPTS + 1):
                 try:
                     self.logger.info(f"Script generation attempt {attempt}/{MAX_SCRIPT_ATTEMPTS}")
-                    script = self.director.generate_script(specific_event)
+                    script = self.director.generate_script(specific_event, target_date)
 
                     # If we got here, validation passed
                     self.logger.info(f"✓ Script validated successfully on attempt {attempt}")
@@ -515,6 +516,7 @@ def main():
         epilog="""
 Examples:
   python src/main.py                          Generate video for today
+  python src/main.py --date "12-20"           Generate video for December 20
   python src/main.py --event "Titanic sinks"  Generate video for specific event
   python src/main.py --dry-run                Test script generation only
   python src/main.py --verbose                Enable debug logging
@@ -525,6 +527,12 @@ Examples:
         "--event",
         type=str,
         help="Specific historical event to cover (overrides date-based selection)",
+    )
+
+    parser.add_argument(
+        "--date",
+        type=str,
+        help="Target date in MM-DD format (e.g., '12-20' for December 20) to generate video for that historical date",
     )
 
     parser.add_argument(
@@ -566,7 +574,7 @@ Examples:
         if args.dry_run:
             chronos.dry_run(args.event)
         else:
-            video_path, metadata_path = chronos.generate(args.event)
+            video_path, metadata_path = chronos.generate(args.event, args.date)
             logger.info(f"\nVideo saved to: {video_path}")
             logger.info(f"Metadata saved to: {metadata_path}")
 

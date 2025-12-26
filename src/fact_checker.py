@@ -360,16 +360,20 @@ Your analysis (2-3 sentences only):"""
             description=description,
         )
 
-    def get_verified_event_for_today(self) -> Optional[VerifiedEvent]:
+    def get_verified_event_for_today(self, month: int = None, day: int = None) -> Optional[VerifiedEvent]:
         """
         Get a verified historical event suitable for viral content.
+
+        Args:
+            month: Month (1-12), defaults to today
+            day: Day of month, defaults to today
 
         Returns:
             VerifiedEvent with factual information or None if no suitable event found
         """
         try:
             # Get all events on this day
-            events = self.get_events_on_this_day()
+            events = self.get_events_on_this_day(month, day)
 
             # Select the best one using LLM
             return self.select_best_event(events)

@@ -6,12 +6,14 @@ Finds the most recently created video from the output folder and uploads it to Y
 All video metadata is read from the accompanying JSON file.
 
 Usage:
-    python src/upload_latest.py
+    python src/upload_latest.py                     # Upload latest video from any folder
+    python src/upload_latest.py --folder 2025-12-20 # Upload latest from specific date folder
 """
 
 import sys
 import json
 import asyncio
+import argparse
 from datetime import datetime
 from pathlib import Path
 from typing import Optional, Dict, Any, Tuple
@@ -64,9 +66,13 @@ def get_youtube_credentials() -> Optional[Credentials]:
     return credentials
 
 
-def find_latest_video() -> Optional[Tuple[Path, Path, Dict[str, Any]]]:
+def find_latest_video(folder_name: Optional[str] = None) -> Optional[Tuple[Path, Path, Dict[str, Any]]]:
     """
     Find the most recently created video from the output folder.
+
+    Args:
+        folder_name: Optional specific folder name (e.g., "2025-12-20") to search in.
+                    If None, searches all folders.
 
     Returns:
         Tuple of (video_path, json_path, metadata) or None if not found
@@ -81,10 +87,21 @@ def find_latest_video() -> Optional[Tuple[Path, Path, Dict[str, Any]]]:
     # Find all JSON files in date folders
     all_videos = []
 
-    for date_folder in output_dir.iterdir():
-        if not date_folder.is_dir() or date_folder.name.startswith("."):
-            continue
+    # Determine which folders to search
+    if folder_name:
+        # Search only in the specified folder
+        date_folder = output_dir / folder_name
+        if not date_folder.exists():
+            print(f"❌ Folder not found: {date_folder}")
+            return None
+        folders_to_search = [date_folder]
+        print(f"   🔍 Searching in folder: {folder_name}")
+    else:
+        # Search all folders
+        folders_to_search = [f for f in output_dir.iterdir() if f.is_dir() and not f.name.startswith(".")]
+        print(f"   🔍 Searching in all folders ({len(folders_to_search)} total)")
 
+    for date_folder in folders_to_search:
         for json_file in date_folder.glob("*.json"):
             video_file = json_file.with_suffix(".mp4")
 
@@ -112,7 +129,10 @@ def find_latest_video() -> Optional[Tuple[Path, Path, Dict[str, Any]]]:
                 continue
 
     if not all_videos:
-        print("❌ No videos found in output folder")
+        if folder_name:
+            print(f"❌ No videos found in folder: {folder_name}")
+        else:
+            print("❌ No videos found in output folder")
         return None
 
     # Sort by creation time (newest first)
@@ -215,6 +235,24 @@ def upload_to_youtube(video_path: Path, metadata: Dict[str, Any], credentials: C
 
 def main():
     """Main entry point."""
+    parser = argparse.ArgumentParser(
+        description="Upload latest video to YouTube",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  python src/upload_latest.py                     Upload latest video from any folder
+  python src/upload_latest.py --folder 2025-12-20 Upload latest from specific date folder
+        """,
+    )
+
+    parser.add_argument(
+        "--folder",
+        type=str,
+        help="Specific folder name to search in (e.g., '2025-12-20'). If not provided, searches all folders.",
+    )
+
+    args = parser.parse_args()
+
     print("\n" + "=" * 60)
     print("🚀 CHRONOUS - UPLOAD LATEST VIDEO")
     print("=" * 60)
@@ -245,7 +283,7 @@ def main():
 
     # Step 2: Find latest video
     print("\n🔍 Finding latest video...")
-    result = find_latest_video()
+    result = find_latest_video(args.folder)
 
     if not result:
         return
