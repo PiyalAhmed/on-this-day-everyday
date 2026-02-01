@@ -145,6 +145,38 @@ async def approve_video(video_id: str, request: ApproveVideoRequest = None):
         raise HTTPException(400, str(e))
 
 
+@router.post("/videos/{video_id}/upload-now")
+async def upload_video_now(video_id: str):
+    """Upload a video to YouTube immediately (bypass scheduling)."""
+    from ..services.youtube_uploader import get_youtube_uploader
+    file_video_manager = get_file_video_manager()
+
+    try:
+        # Get the video from file manager
+        video = file_video_manager.get_video(video_id)
+        if not video:
+            raise HTTPException(404, "Video not found")
+
+        if video.get("status") == "uploaded":
+            raise HTTPException(400, "Video already uploaded")
+
+        # Upload using the uploader service
+        uploader = get_youtube_uploader()
+        result = await uploader.upload_video(video_id)
+
+        return {
+            "success": True,
+            "message": "Video uploaded successfully!",
+            "youtube_url": result["youtube_url"],
+            "youtube_id": result["youtube_video_id"],
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(500, f"Upload failed: {str(e)}")
+
+
 @router.post("/videos/{video_id}/reject", response_model=ActionResponse)
 async def reject_video(video_id: str, request: RejectVideoRequest = None):
     """Reject a video."""
@@ -223,12 +255,23 @@ async def regenerate_video(
 # GENERATION
 # ==========================================
 
-@router.post("/generate", response_model=ActionResponse)
+@router.post("/generate")
 async def generate_video(request: GenerateVideoRequest = None):
     """Manually trigger video generation."""
     generator = get_generator()
 
-    gen_date = request.generation_date if request else None
+    # Parse generation_date string to date object if provided
+    gen_date = None
+    if request and request.generation_date:
+        from datetime import datetime
+        # Format is "MM-DD"
+        try:
+            month, day = request.generation_date.split('-')
+            current_year = datetime.now().year
+            gen_date = datetime(current_year, int(month), int(day)).date()
+        except (ValueError, IndexError) as e:
+            raise HTTPException(status_code=400, detail=f"Invalid date format. Expected MM-DD, got: {request.generation_date}")
+
     specific_event = request.specific_event if request else None
 
     video_id = generator.generate_video(
@@ -236,11 +279,11 @@ async def generate_video(request: GenerateVideoRequest = None):
         specific_event=specific_event,
     )
 
-    return ActionResponse(
-        success=True,
-        message=f"Generation started. Video ID: {video_id}",
-        video={"id": video_id, "status": "generating"},
-    )
+    return {
+        "success": True,
+        "message": "Video generation started in background",
+        "video_id": video_id,
+    }
 
 
 @router.get("/pipeline-steps")
@@ -255,6 +298,20 @@ async def get_generation_logs(limit: int = Query(20, ge=1, le=100)):
     """Get recent generation logs."""
     generator = get_generator()
     return generator.get_recent_logs(limit=limit)
+
+
+@router.get("/generation-status")
+async def get_generation_status():
+    """Check if a video is currently being generated."""
+    generator = get_generator()
+    return generator.get_generation_status()
+
+
+@router.post("/cancel-generation")
+async def cancel_generation():
+    """Cancel the current video generation."""
+    generator = get_generator()
+    return generator.cancel_generation()
 
 
 # ==========================================

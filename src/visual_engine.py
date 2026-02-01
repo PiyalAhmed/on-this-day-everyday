@@ -100,6 +100,10 @@ class VisualEngine:
                     contents=enhanced_prompt,
                 )
 
+                # Check if response is valid
+                if not response or not response.parts:
+                    raise ValueError(f"Gemini API returned empty response for prompt: {enhanced_prompt[:100]}")
+
                 # Extract image from response
                 for part in response.parts:
                     if part.inline_data is not None:

@@ -304,13 +304,14 @@ class YouTubeUploader:
         Upload a video to YouTube.
 
         Args:
-            video_id: The database video ID to upload
+            video_id: The video ID to upload
 
         Returns:
             Dict with youtube_video_id and youtube_url
         """
-        video_manager = get_video_manager()
-        video = video_manager.get_video(video_id)
+        # Use file-based data as primary source
+        file_video_manager = get_file_video_manager()
+        video = file_video_manager.get_video(video_id)
 
         if not video:
             raise ValueError("Video not found")
@@ -368,20 +369,39 @@ class YouTubeUploader:
 
             logger.info(f"Upload complete: {youtube_url}")
 
-            # Update video record in database
-            video_manager.mark_as_uploaded(
-                video_id,
-                youtube_video_id=youtube_video_id,
-                youtube_url=youtube_url,
-            )
-
-            # Also update the JSON file
-            file_video_manager = get_file_video_manager()
+            # Update the JSON file (primary source)
             file_video_manager.mark_as_uploaded(
                 video_id,
                 youtube_video_id=youtube_video_id,
                 youtube_url=youtube_url,
             )
+
+            # Also update database if video exists there
+            video_manager = get_video_manager()
+            db_video = video_manager.get_video(video_id)
+            if db_video:
+                video_manager.mark_as_uploaded(
+                    video_id,
+                    youtube_video_id=youtube_video_id,
+                    youtube_url=youtube_url,
+                )
+
+            # Clean up temporary files after successful upload
+            # This will work best once temp files are organized with video ID prefixes
+            try:
+                from utils import load_config, clean_video_temp_files
+                config = load_config()
+
+                # Extract date from video metadata if available
+                date_str = video.get("date_folder")  # e.g., "27 Dec 2025"
+
+                # Clean temp files for this video
+                # Note: Currently temp files don't have video ID prefixes,
+                # so this will be more effective once the temp folder is fully refactored
+                clean_video_temp_files(config, video_id, date_str)
+                logger.info(f"Cleaned temporary files for video {video_id}")
+            except Exception as e:
+                logger.warning(f"Failed to clean temp files: {e}")
 
             return {
                 "youtube_video_id": youtube_video_id,
@@ -393,12 +413,29 @@ class YouTubeUploader:
             error_msg = error_content.get("error", {}).get("message", str(e))
             logger.error(f"YouTube API error: {error_msg}")
 
-            video_manager.mark_as_failed(video_id, error_msg)
+            # Update file (primary source)
+            file_video_manager.mark_as_failed(video_id, error_msg)
+
+            # Also update database if video exists there
+            video_manager = get_video_manager()
+            db_video = video_manager.get_video(video_id)
+            if db_video:
+                video_manager.mark_as_failed(video_id, error_msg)
+
             raise ValueError(f"YouTube upload failed: {error_msg}")
 
         except Exception as e:
             logger.error(f"Upload error: {e}")
-            video_manager.mark_as_failed(video_id, str(e))
+
+            # Update file (primary source)
+            file_video_manager.mark_as_failed(video_id, str(e))
+
+            # Also update database if video exists there
+            video_manager = get_video_manager()
+            db_video = video_manager.get_video(video_id)
+            if db_video:
+                video_manager.mark_as_failed(video_id, str(e))
+
             raise
 
 

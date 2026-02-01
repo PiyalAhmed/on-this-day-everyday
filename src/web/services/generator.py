@@ -6,6 +6,7 @@ Handles generation, regeneration, and status tracking.
 """
 
 import json
+import logging
 import sys
 import threading
 import traceback
@@ -33,8 +34,12 @@ class GeneratorService:
         self.db = db or get_db()
         self.config = get_config()
         self.tz = pytz.timezone(self.config.scheduler.timezone)
+        self.logger = logging.getLogger("chronos.generator")
         self._chronos = None
         self._chronos_config = None
+        self._current_generation = None  # Track ongoing generation
+        self._generation_lock = threading.Lock()
+        self._cancel_flag = False
 
     def _get_chronos(self):
         """Lazy load the Chronos instance."""
@@ -66,6 +71,11 @@ class GeneratorService:
         Returns:
             The video ID of the created record (status will be 'generating')
         """
+        # Check if generation is already in progress
+        with self._generation_lock:
+            if self._current_generation and self._current_generation.get("is_active"):
+                raise ValueError("A video is already being generated. Please wait or cancel the current generation.")
+
         if generation_date is None:
             generation_date = datetime.now(self.tz).date()
 
@@ -85,6 +95,18 @@ class GeneratorService:
             status="started",
             video_id=video_id,
         )
+
+        # Set current generation status
+        with self._generation_lock:
+            self._current_generation = {
+                "video_id": video_id,
+                "is_active": True,
+                "started_at": datetime.now(self.tz).isoformat(),
+                "generation_date": generation_date.isoformat(),
+                "current_step": "Starting generation...",
+                "progress": 0,
+            }
+            self._cancel_flag = False
 
         # Run generation in a background thread
         thread = threading.Thread(
@@ -108,11 +130,25 @@ class GeneratorService:
         start_time = datetime.now()
         video_manager = get_video_manager()
 
+        # Progress callback to update UI in real-time
+        def progress_callback(step_name: str, progress_percent: int):
+            with self._generation_lock:
+                if self._current_generation:
+                    self._current_generation["current_step"] = step_name
+                    self._current_generation["progress"] = progress_percent
+
         try:
             chronos, config = self._get_chronos()
 
-            # Generate the video
-            video_path, metadata_path = chronos.generate(specific_event)
+            # Generate the video with progress callback
+            video_path, metadata_path = chronos.generate(
+                specific_event=specific_event,
+                progress_callback=progress_callback
+            )
+
+            # Check if cancelled
+            if self._cancel_flag:
+                raise Exception("Generation cancelled by user")
 
             # Load metadata
             with open(metadata_path) as f:
@@ -144,6 +180,12 @@ class GeneratorService:
                 duration_seconds=duration,
             )
 
+            # Clear generation status
+            with self._generation_lock:
+                self._current_generation["is_active"] = False
+                self._current_generation["current_step"] = "Complete"
+                self._current_generation["progress"] = 100
+
             if on_complete:
                 video = video_manager.get_video(video_id)
                 on_complete(video)
@@ -151,10 +193,46 @@ class GeneratorService:
         except Exception as e:
             error_msg = f"{type(e).__name__}: {str(e)}"
 
-            # Update video to failed
+            # Create a failed video JSON file in output folder
+            # This ensures failed videos appear in the UI
+            try:
+                from utils import load_config, get_dated_output_folder
+
+                config_obj = load_config()
+                output_folder = get_dated_output_folder(config_obj)
+
+                # Create minimal JSON file for failed video
+                failed_video_data = {
+                    "id": video_id,
+                    "title": "Generation Failed",
+                    "status": "failed",
+                    "error_message": error_msg,
+                    "generation_date": generation_date.isoformat(),
+                    "generated_at": datetime.utcnow().isoformat(),
+                    "video_file": "",
+                    "video_filename": "",
+                }
+
+                # Save to JSON file
+                json_path = output_folder / f"FAILED_{video_id[:8]}.json"
+                with open(json_path, 'w') as f:
+                    json.dump(failed_video_data, f, indent=2)
+
+                self.logger.info(f"Created failed video record: {json_path}")
+            except Exception as json_error:
+                self.logger.error(f"Failed to create failed video JSON: {json_error}")
+
+            # Update video to failed in database
             self.db.update_video(video_id, {
                 "status": VideoStatus.FAILED.value,
             })
+
+            # Clear generation status
+            with self._generation_lock:
+                if self._current_generation:
+                    self._current_generation["is_active"] = False
+                    self._current_generation["current_step"] = f"Failed: {error_msg}"
+                    self._current_generation["progress"] = 0
 
             # Log failure
             duration = (datetime.now() - start_time).total_seconds()
@@ -335,6 +413,47 @@ class GeneratorService:
     def get_recent_logs(self, limit: int = 20) -> list:
         """Get recent generation logs."""
         return self.db.get_recent_logs(limit=limit)
+
+    def get_generation_status(self) -> Dict[str, Any]:
+        """Get the current generation status."""
+        with self._generation_lock:
+            if not self._current_generation:
+                return {
+                    "is_generating": False,
+                    "message": "No generation in progress"
+                }
+
+            return {
+                "is_generating": self._current_generation.get("is_active", False),
+                "video_id": self._current_generation.get("video_id"),
+                "started_at": self._current_generation.get("started_at"),
+                "generation_date": self._current_generation.get("generation_date"),
+                "current_step": self._current_generation.get("current_step"),
+                "progress": self._current_generation.get("progress", 0),
+            }
+
+    def cancel_generation(self) -> Dict[str, Any]:
+        """Cancel the current generation."""
+        with self._generation_lock:
+            if not self._current_generation or not self._current_generation.get("is_active"):
+                return {
+                    "success": False,
+                    "message": "No active generation to cancel"
+                }
+
+            self._cancel_flag = True
+            video_id = self._current_generation.get("video_id")
+
+            # Immediately mark as inactive so UI updates correctly
+            self._current_generation["is_active"] = False
+            self._current_generation["current_step"] = "Cancelled"
+            self._current_generation["progress"] = 0
+
+            return {
+                "success": True,
+                "message": "Generation cancelled successfully",
+                "video_id": video_id
+            }
 
 
 # Global instance (lazy loaded)

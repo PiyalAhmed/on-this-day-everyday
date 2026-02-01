@@ -286,6 +286,19 @@ VISUAL PROMPT RULES (CRITICAL - READ CAREFULLY):
 - MAINTAIN SUBJECT CONTINUITY: If the story is about an airplane, EVERY scene must show airplane-related visuals
 - NO SUBJECT SWITCHING: Don't show a ship when talking about a plane, don't show a car when talking about a train
 
+CONTENT POLICY (CRITICAL - AVOID IMAGE GENERATION BLOCKS):
+The image AI has strict safety filters. NEVER include these in visual_prompts:
+- NO explicit Nazi symbols (swastikas, SS insignias, etc.)
+- NO Nazi officers in uniform with visible insignias
+- NO Holocaust camp imagery (barbed wire with prisoners, gas chambers, etc.)
+- NO graphic violence, gore, or dead bodies
+- For WWII/Nazi content: Use INDIRECT visuals:
+  * Instead of "Nazi officer with swastika": Use "silhouette of military officer in shadows"
+  * Instead of "concentration camp": Use "abandoned buildings" or "historical documents"
+  * Instead of "Hitler": Use "dark bunker interior" or "propaganda posters from distance"
+  * Focus on AFTERMATH (ruins, memorials) rather than DIRECT violence
+- Historical events can be told through context, environment, and indirect representation
+
 CAMERA ANGLE RULES (CRITICAL):
 - Be LOGICAL about camera perspectives
 - If showing pilots IN cockpit: "View from behind pilots looking out cockpit window at sky ahead"

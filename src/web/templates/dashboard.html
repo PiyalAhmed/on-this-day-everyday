@@ -4,60 +4,25 @@
 
 {% block content %}
 <div class="space-y-6">
-    <!-- Stats Cards -->
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div class="bg-white rounded-lg shadow p-4">
-            <div class="flex items-center">
-                <div class="p-3 rounded-full bg-blue-100 text-blue-600">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
-                    </svg>
-                </div>
-                <div class="ml-4">
-                    <p class="text-sm font-medium text-gray-500">Today's Videos</p>
-                    <p class="text-2xl font-semibold text-gray-900">{{ stats.total_videos_today }}</p>
-                </div>
+    <!-- Header with Stats -->
+    <div class="bg-gradient-to-r from-primary-600 to-indigo-600 rounded-xl shadow-xl p-8 text-white">
+        <div class="flex items-center justify-between">
+            <div>
+                <h1 class="text-3xl font-bold">Dashboard</h1>
+                <p class="mt-2 text-primary-100">{{ today.strftime('%A, %B %d, %Y') }}</p>
             </div>
-        </div>
-
-        <div class="bg-white rounded-lg shadow p-4">
-            <div class="flex items-center">
-                <div class="p-3 rounded-full bg-yellow-100 text-yellow-600">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-                    </svg>
+            <div class="grid grid-cols-3 gap-6 text-center">
+                <div class="bg-white bg-opacity-10 rounded-lg p-4 backdrop-blur-sm">
+                    <p class="text-4xl font-bold">{{ stats.total_videos_today }}</p>
+                    <p class="text-sm text-primary-100 mt-1">Today</p>
                 </div>
-                <div class="ml-4">
-                    <p class="text-sm font-medium text-gray-500">Pending</p>
-                    <p class="text-2xl font-semibold text-gray-900">{{ stats.pending_today }}</p>
+                <div class="bg-white bg-opacity-10 rounded-lg p-4 backdrop-blur-sm">
+                    <p class="text-4xl font-bold">{{ stats.pending_today }}</p>
+                    <p class="text-sm text-primary-100 mt-1">Pending</p>
                 </div>
-            </div>
-        </div>
-
-        <div class="bg-white rounded-lg shadow p-4">
-            <div class="flex items-center">
-                <div class="p-3 rounded-full bg-purple-100 text-purple-600">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-                    </svg>
-                </div>
-                <div class="ml-4">
-                    <p class="text-sm font-medium text-gray-500">Scheduled</p>
-                    <p class="text-2xl font-semibold text-gray-900">{{ stats.scheduled_today }}</p>
-                </div>
-            </div>
-        </div>
-
-        <div class="bg-white rounded-lg shadow p-4">
-            <div class="flex items-center">
-                <div class="p-3 rounded-full bg-green-100 text-green-600">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
-                    </svg>
-                </div>
-                <div class="ml-4">
-                    <p class="text-sm font-medium text-gray-500">Total Uploaded</p>
-                    <p class="text-2xl font-semibold text-gray-900">{{ stats.total_uploaded_all_time }}</p>
+                <div class="bg-white bg-opacity-10 rounded-lg p-4 backdrop-blur-sm">
+                    <p class="text-4xl font-bold">{{ stats.total_uploaded_all_time }}</p>
+                    <p class="text-sm text-primary-100 mt-1">Uploaded</p>
                 </div>
             </div>
         </div>
@@ -65,193 +30,272 @@
 
     <!-- Scheduled Upload Banner -->
     {% if scheduled_video %}
-    <div class="bg-gradient-to-r from-purple-600 to-indigo-600 rounded-lg shadow-lg p-6 text-white">
+    <div class="bg-gradient-to-r from-purple-500 to-pink-500 rounded-xl shadow-lg p-6 text-white">
         <div class="flex items-center justify-between">
-            <div>
-                <div class="flex items-center space-x-2">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="flex items-center space-x-4">
+                <div class="p-3 bg-white bg-opacity-20 rounded-lg backdrop-blur-sm">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>
-                    <span class="text-sm font-medium opacity-90">Scheduled Upload</span>
                 </div>
-                <h3 class="mt-2 text-xl font-bold">{{ scheduled_video.title }}</h3>
-                <p class="mt-1 text-sm opacity-75">
-                    Uploading at {{ scheduled_video.scheduled_at[:16].replace('T', ' ') if scheduled_video.scheduled_at else 'TBD' }}
-                </p>
+                <div>
+                    <p class="text-sm font-medium opacity-90">Next Scheduled Upload</p>
+                    <h3 class="text-xl font-bold mt-1">{{ scheduled_video.title }}</h3>
+                    <p class="text-sm opacity-75 mt-1">
+                        {{ scheduled_video.scheduled_at[:16].replace('T', ' ') if scheduled_video.scheduled_at else 'TBD' }}
+                    </p>
+                </div>
             </div>
             <div class="flex space-x-2">
                 <a href="/video/{{ scheduled_video.id }}"
-                   class="px-4 py-2 bg-white bg-opacity-20 hover:bg-opacity-30 rounded-lg text-sm font-medium transition">
+                   class="px-6 py-2.5 bg-white bg-opacity-20 hover:bg-opacity-30 rounded-lg font-medium transition backdrop-blur-sm">
                     Preview
                 </a>
                 <button onclick="rescheduleVideo('{{ scheduled_video.id }}')"
-                        class="px-4 py-2 bg-white bg-opacity-20 hover:bg-opacity-30 rounded-lg text-sm font-medium transition">
+                        class="px-6 py-2.5 bg-white bg-opacity-20 hover:bg-opacity-30 rounded-lg font-medium transition backdrop-blur-sm">
                     Reschedule
                 </button>
-                <button onclick="rejectVideo('{{ scheduled_video.id }}')"
-                        class="px-4 py-2 bg-red-500 hover:bg-red-600 rounded-lg text-sm font-medium transition">
-                    Reject
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Main Content Tabs -->
+    <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+        <!-- Tab Headers -->
+        <div class="border-b border-gray-200">
+            <nav class="-mb-px flex space-x-8 px-6" aria-label="Tabs">
+                <button onclick="switchTab('today')" id="tab-today"
+                        class="tab-button active border-b-2 border-primary-500 py-4 px-1 text-sm font-medium text-primary-600">
+                    Today's Videos
+                    <span class="ml-2 bg-primary-100 text-primary-600 py-0.5 px-2.5 rounded-full text-xs font-medium">
+                        {{ stats.total_videos_today }}
+                    </span>
                 </button>
-            </div>
+                <button onclick="switchTab('pending')" id="tab-pending"
+                        class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                    Pending
+                    {% if stats.pending_today > 0 %}
+                    <span class="ml-2 bg-yellow-100 text-yellow-800 py-0.5 px-2.5 rounded-full text-xs font-medium">
+                        {{ stats.pending_today }}
+                    </span>
+                    {% endif %}
+                </button>
+                <button onclick="switchTab('uploaded')" id="tab-uploaded"
+                        class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                    Uploaded
+                    <span class="ml-2 bg-green-100 text-green-800 py-0.5 px-2.5 rounded-full text-xs font-medium">
+                        {{ stats.total_uploaded_all_time }}
+                    </span>
+                </button>
+                <button onclick="switchTab('all')" id="tab-all"
+                        class="tab-button border-b-2 border-transparent py-4 px-1 text-sm font-medium text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                    All Videos
+                </button>
+            </nav>
         </div>
-    </div>
-    {% else %}
-    <div class="bg-gray-100 rounded-lg p-6 text-center">
-        <svg class="w-12 h-12 mx-auto text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
-        </svg>
-        <p class="mt-2 text-gray-600">No video scheduled for today</p>
-        <p class="text-sm text-gray-500">Approve a pending video to schedule it for upload</p>
-    </div>
-    {% endif %}
 
-    <!-- Today's Videos -->
-    <div>
-        <h2 class="text-lg font-semibold text-gray-900 mb-4">Today's Videos</h2>
-
-        {% if today_videos %}
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {% for video in today_videos %}
-            <div class="bg-white rounded-lg shadow overflow-hidden video-card group">
-                <!-- Video Preview -->
-                <div class="relative aspect-[9/16] bg-gray-900">
-                    <video class="w-full h-full object-cover"
-                           preload="metadata"
-                           poster="">
-                        <source src="/videos/{{ video.date_folder | urlencode }}/{{ video.video_filename | urlencode }}" type="video/mp4">
-                    </video>
-
-                    <!-- Play overlay -->
-                    <div class="video-overlay absolute inset-0 bg-black bg-opacity-40 opacity-0 transition-opacity flex items-center justify-center">
-                        <a href="/video/{{ video.id }}"
-                           class="p-4 bg-white bg-opacity-90 rounded-full hover:bg-opacity-100 transition">
-                            <svg class="w-8 h-8 text-gray-900" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M8 5v14l11-7z"></path>
-                            </svg>
-                        </a>
+        <!-- Tab Content -->
+        <div class="p-6">
+            <!-- Today's Videos Tab -->
+            <div id="content-today" class="tab-content">
+                {% if generation_status.is_generating %}
+                <!-- Show generation in progress message -->
+                <div class="text-center py-12">
+                    <div class="inline-flex items-center justify-center w-16 h-16 bg-yellow-100 rounded-full mb-4">
+                        <svg class="animate-spin w-8 h-8 text-yellow-600" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
                     </div>
-
-                    <!-- Status badge -->
-                    <div class="absolute top-2 right-2">
-                        <span class="status-badge status-{{ video.status }}">
-                            {{ video.status | title }}
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Video Info -->
-                <div class="p-4">
-                    <h3 class="font-medium text-gray-900 truncate" title="{{ video.title }}">
-                        {{ video.title }}
-                    </h3>
-                    <p class="text-sm text-gray-500 mt-1">
-                        {{ video.duration_seconds or '~60' }}s
-                        {% if video.fact_checked %}
-                        <span class="ml-2 text-green-600">Verified</span>
-                        {% endif %}
+                    <h3 class="text-lg font-medium text-gray-900">Video Generation in Progress</h3>
+                    <p class="mt-2 text-sm text-gray-600">
+                        Generating video for <span class="font-semibold">{{ generation_status.generation_date }}</span>
                     </p>
-
-                    <!-- Actions -->
-                    <div class="mt-3 flex space-x-2">
-                        {% if video.status == 'pending' %}
-                        <button onclick="approveVideo('{{ video.id }}')"
-                                class="flex-1 px-3 py-1.5 bg-primary-600 text-white text-sm rounded hover:bg-primary-700">
-                            Approve
-                        </button>
-                        <button onclick="rejectVideo('{{ video.id }}')"
-                                class="px-3 py-1.5 border border-gray-300 text-gray-700 text-sm rounded hover:bg-gray-50">
-                            Reject
-                        </button>
-                        {% elif video.status == 'rejected' %}
-                        <button onclick="regenerateVideo('{{ video.id }}')"
-                                class="flex-1 px-3 py-1.5 bg-gray-600 text-white text-sm rounded hover:bg-gray-700">
-                            Regenerate
-                        </button>
-                        <button onclick="deleteVideo('{{ video.id }}', true)"
-                                class="px-3 py-1.5 border border-red-300 text-red-600 text-sm rounded hover:bg-red-50">
-                            Delete
-                        </button>
-                        {% elif video.status == 'uploaded' %}
-                        <a href="{{ video.youtube_url }}" target="_blank"
-                           class="flex-1 px-3 py-1.5 bg-red-600 text-white text-sm rounded hover:bg-red-700 text-center">
-                            View on YouTube
-                        </a>
-                        {% elif video.status == 'generating' %}
-                        <span class="flex-1 px-3 py-1.5 bg-yellow-100 text-yellow-800 text-sm rounded text-center">
-                            Generating...
-                        </span>
-                        {% endif %}
+                    <p class="mt-1 text-sm text-gray-500">
+                        {{ generation_status.current_step }} ({{ generation_status.progress }}%)
+                    </p>
+                    <div class="mt-4 max-w-md mx-auto">
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div class="bg-primary-600 h-2 rounded-full transition-all duration-500" style="width: {{ generation_status.progress }}%"></div>
+                        </div>
                     </div>
+                    <button onclick="maximizeProgressModal()" class="mt-6 inline-flex items-center px-6 py-3 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 shadow-md">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+                        </svg>
+                        View Progress Details
+                    </button>
                 </div>
-            </div>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="bg-white rounded-lg shadow p-8 text-center">
-            <svg class="w-16 h-16 mx-auto text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
-            </svg>
-            <p class="mt-4 text-gray-600">No videos generated today yet</p>
-            <p class="text-sm text-gray-500 mt-1">Videos are automatically generated at 4:00 AM MYT</p>
-            <button onclick="generateVideo()"
-                    class="mt-4 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700">
-                Generate Now
-            </button>
-        </div>
-        {% endif %}
-    </div>
-
-    <!-- Recent Videos (All Time) -->
-    {% if recent_videos %}
-    <div>
-        <h2 class="text-lg font-semibold text-gray-900 mb-4">Recent Videos</h2>
-
-        <div class="bg-white rounded-lg shadow overflow-hidden">
-            <table class="min-w-full divide-y divide-gray-200">
-                <thead class="bg-gray-50">
-                    <tr>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Video</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Duration</th>
-                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                    </tr>
-                </thead>
-                <tbody class="bg-white divide-y divide-gray-200">
-                    {% for video in recent_videos %}
-                    <tr class="hover:bg-gray-50">
-                        <td class="px-6 py-4">
-                            <a href="/video/{{ video.id }}" class="flex items-center">
-                                <div class="flex-shrink-0 w-20 h-12 bg-gray-200 rounded overflow-hidden">
-                                    <div class="w-full h-full bg-gray-300"></div>
-                                </div>
-                                <div class="ml-4">
-                                    <div class="text-sm font-medium text-gray-900 truncate max-w-xs">
-                                        {{ video.title }}
-                                    </div>
-                                </div>
-                            </a>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            {{ video.generation_date }}
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="status-badge status-{{ video.status }}">
-                                {{ video.status | title }}
-                            </span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            {{ video.duration_seconds or '~60' }}s
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                            <a href="/video/{{ video.id }}" class="text-primary-600 hover:text-primary-900">View</a>
-                        </td>
-                    </tr>
+                {% elif today_videos %}
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {% for video in today_videos %}
+                    {% include 'video_card.html' %}
                     {% endfor %}
-                </tbody>
-            </table>
+                </div>
+                {% else %}
+                <div class="text-center py-12">
+                    <div class="inline-flex items-center justify-center w-16 h-16 bg-gray-100 rounded-full mb-4">
+                        <svg class="w-8 h-8 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-medium text-gray-900">No videos yet today</h3>
+                    <p class="mt-2 text-sm text-gray-500">Videos are automatically generated at 4:00 AM MYT</p>
+                    <button onclick="showGenerateDialog()" id="generate-btn-empty"
+                            class="mt-6 inline-flex items-center px-6 py-3 bg-primary-600 text-white font-medium rounded-lg hover:bg-primary-700 shadow-md disabled:opacity-50 disabled:cursor-not-allowed">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+                        </svg>
+                        Generate Video Now
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Pending Videos Tab -->
+            <div id="content-pending" class="tab-content hidden">
+                {% set pending_videos = today_videos | selectattr('status', 'equalto', 'pending') | list %}
+                {% if pending_videos %}
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {% for video in pending_videos %}
+                    {% include 'video_card.html' %}
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-12">
+                    <div class="inline-flex items-center justify-center w-16 h-16 bg-yellow-50 rounded-full mb-4">
+                        <svg class="w-8 h-8 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-medium text-gray-900">No pending videos</h3>
+                    <p class="mt-2 text-sm text-gray-500">All videos have been reviewed</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Uploaded Videos Tab -->
+            <div id="content-uploaded" class="tab-content hidden">
+                {% set uploaded_videos = recent_videos | selectattr('status', 'equalto', 'uploaded') | list %}
+                {% if uploaded_videos %}
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                    {% for video in uploaded_videos %}
+                    {% include 'video_card.html' %}
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="text-center py-12">
+                    <div class="inline-flex items-center justify-center w-16 h-16 bg-green-50 rounded-full mb-4">
+                        <svg class="w-8 h-8 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-medium text-gray-900">No uploaded videos yet</h3>
+                    <p class="mt-2 text-sm text-gray-500">Approved videos will be uploaded automatically</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- All Videos Tab -->
+            <div id="content-all" class="tab-content hidden">
+                {% if recent_videos %}
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead>
+                            <tr class="bg-gray-50">
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Video</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Duration</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            {% for video in recent_videos %}
+                            <tr class="hover:bg-gray-50 transition">
+                                <td class="px-6 py-4">
+                                    <a href="/video/{{ video.id }}" class="flex items-center space-x-3">
+                                        <div class="flex-shrink-0 w-24 h-14 bg-gray-900 rounded-lg overflow-hidden shadow-sm">
+                                            <div class="w-full h-full bg-gradient-to-br from-gray-700 to-gray-900"></div>
+                                        </div>
+                                        <div class="flex-1 min-w-0">
+                                            <p class="text-sm font-medium text-gray-900 truncate">{{ video.title }}</p>
+                                            {% if video.fact_checked %}
+                                            <p class="text-xs text-green-600 mt-0.5">✓ Verified</p>
+                                            {% endif %}
+                                        </div>
+                                    </a>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="text-sm text-gray-600">{{ video.generation_date }}</span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="status-badge status-{{ video.status }}">
+                                        {{ video.status | title }}
+                                    </span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    <span class="text-sm text-gray-600">{{ video.duration_seconds or '~60' }}s</span>
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-right space-x-2">
+                                    <a href="/video/{{ video.id }}" class="text-primary-600 hover:text-primary-900 font-medium text-sm">
+                                        View
+                                    </a>
+                                    {% if video.status == 'uploaded' and video.youtube_url %}
+                                    <a href="{{ video.youtube_url }}" target="_blank" class="text-red-600 hover:text-red-900 font-medium text-sm">
+                                        YouTube
+                                    </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-12">
+                    <h3 class="text-lg font-medium text-gray-900">No videos found</h3>
+                    <p class="mt-2 text-sm text-gray-500">Generate your first video to get started</p>
+                </div>
+                {% endif %}
+            </div>
         </div>
     </div>
-    {% endif %}
 </div>
+
+<script>
+// Tab switching
+function switchTab(tabName) {
+    // Hide all tab contents
+    document.querySelectorAll('.tab-content').forEach(content => {
+        content.classList.add('hidden');
+    });
+
+    // Remove active class from all tabs
+    document.querySelectorAll('.tab-button').forEach(button => {
+        button.classList.remove('active', 'border-primary-500', 'text-primary-600');
+        button.classList.add('border-transparent', 'text-gray-500');
+    });
+
+    // Show selected tab content
+    document.getElementById('content-' + tabName).classList.remove('hidden');
+
+    // Add active class to selected tab
+    const activeTab = document.getElementById('tab-' + tabName);
+    activeTab.classList.add('active', 'border-primary-500', 'text-primary-600');
+    activeTab.classList.remove('border-transparent', 'text-gray-500');
+}
+</script>
+
+<style>
+.video-card:hover .video-overlay {
+    opacity: 1;
+}
+
+.tab-button {
+    transition: all 0.2s;
+}
+</style>
 {% endblock %}

@@ -1,0 +1,142 @@
+<div class="bg-white rounded-xl shadow-md overflow-hidden video-card group hover:shadow-xl transition-shadow duration-300">
+    <!-- Video Preview -->
+    <div class="relative aspect-[9/16] bg-gray-900">
+        {% if video.status == 'failed' %}
+        <!-- Failed state - show error icon -->
+        <div class="w-full h-full flex items-center justify-center bg-red-900 bg-opacity-20">
+            <svg class="w-20 h-20 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+            </svg>
+        </div>
+        {% else %}
+        <video class="w-full h-full object-cover"
+               preload="metadata"
+               poster="">
+            <source src="/videos/{{ video.date_folder | urlencode }}/{{ video.video_filename | urlencode }}" type="video/mp4">
+        </video>
+
+        <!-- Play overlay -->
+        <div class="video-overlay absolute inset-0 bg-black bg-opacity-50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+            <a href="/video/{{ video.id }}"
+               class="p-5 bg-white rounded-full hover:scale-110 transition-transform shadow-lg">
+                <svg class="w-10 h-10 text-gray-900" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z"></path>
+                </svg>
+            </a>
+        </div>
+        {% endif %}
+
+        <!-- Status badge -->
+        <div class="absolute top-3 right-3">
+            <span class="status-badge status-{{ video.status }} shadow-lg">
+                {{ video.status | title }}
+            </span>
+        </div>
+
+        <!-- Duration badge -->
+        {% if video.duration_seconds %}
+        <div class="absolute bottom-3 right-3">
+            <span class="px-2 py-1 bg-black bg-opacity-75 text-white text-xs font-medium rounded backdrop-blur-sm">
+                {{ video.duration_seconds }}s
+            </span>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Video Info -->
+    <div class="p-4 space-y-3">
+        <div>
+            <h3 class="font-semibold text-gray-900 line-clamp-2 leading-tight" title="{{ video.title }}">
+                {{ video.title }}
+            </h3>
+            <div class="flex items-center space-x-2 mt-2 text-sm text-gray-500">
+                <span>{{ video.duration_seconds or '~60' }}s</span>
+                {% if video.fact_checked %}
+                <span class="text-green-600 font-medium">• ✓ Verified</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex flex-col space-y-2">
+            {% if video.status == 'pending' %}
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="approveVideo('{{ video.id }}')"
+                        class="px-4 py-2 bg-primary-600 text-white text-sm font-medium rounded-lg hover:bg-primary-700 transition shadow-sm">
+                    Schedule
+                </button>
+                <button onclick="uploadNow('{{ video.id }}')"
+                        class="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition shadow-sm">
+                    Upload Now
+                </button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="rejectVideo('{{ video.id }}')"
+                        class="px-4 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition">
+                    Reject
+                </button>
+                <button onclick="regenerateVideo('{{ video.id }}')"
+                        class="px-4 py-2 border border-gray-300 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 transition">
+                    Regenerate
+                </button>
+            </div>
+
+            {% elif video.status == 'scheduled' %}
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="uploadNow('{{ video.id }}')"
+                        class="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition shadow-sm">
+                    Upload Now
+                </button>
+                <button onclick="rescheduleVideo('{{ video.id }}')"
+                        class="px-4 py-2 bg-purple-600 text-white text-sm font-medium rounded-lg hover:bg-purple-700 transition shadow-sm">
+                    Reschedule
+                </button>
+            </div>
+            <button onclick="rejectVideo('{{ video.id }}')"
+                    class="w-full px-4 py-2 border border-red-300 text-red-600 text-sm font-medium rounded-lg hover:bg-red-50 transition">
+                Cancel Upload
+            </button>
+
+            {% elif video.status == 'rejected' %}
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="regenerateVideo('{{ video.id }}')"
+                        class="px-4 py-2 bg-gray-600 text-white text-sm font-medium rounded-lg hover:bg-gray-700 transition">
+                    Regenerate
+                </button>
+                <button onclick="deleteVideo('{{ video.id }}', true)"
+                        class="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition">
+                    Delete
+                </button>
+            </div>
+
+            {% elif video.status == 'uploaded' %}
+            <a href="{{ video.youtube_url }}" target="_blank"
+               class="block w-full px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 text-center transition shadow-sm">
+                <span class="flex items-center justify-center">
+                    <svg class="w-4 h-4 mr-2" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                    </svg>
+                    View on YouTube
+                </span>
+            </a>
+
+            {% elif video.status == 'generating' %}
+            <div class="w-full px-4 py-2 bg-yellow-50 border-2 border-yellow-200 text-yellow-800 text-sm font-medium rounded-lg text-center">
+                <span class="flex items-center justify-center">
+                    <svg class="animate-spin w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Generating...
+                </span>
+            </div>
+
+            {% elif video.status == 'failed' %}
+            <button onclick="regenerateVideo('{{ video.id }}')"
+                    class="w-full px-4 py-2 bg-orange-600 text-white text-sm font-medium rounded-lg hover:bg-orange-700 transition">
+                Retry Generation
+            </button>
+            {% endif %}
+        </div>
+    </div>
+</div>

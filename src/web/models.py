@@ -164,7 +164,7 @@ class RegenerateVideoRequest(BaseModel):
 
 class GenerateVideoRequest(BaseModel):
     """Request to manually trigger video generation."""
-    generation_date: Optional[date] = None  # Defaults to today
+    generation_date: Optional[str] = None  # Format: "MM-DD" or None for today
     specific_event: Optional[str] = None
 
 

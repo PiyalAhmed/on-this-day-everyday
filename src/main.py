@@ -73,13 +73,14 @@ class Chronos:
         )
         self.editor = Editor(config)
 
-    def generate(self, specific_event: str = None, target_date: str = None) -> tuple[Path, Path]:
+    def generate(self, specific_event: str = None, target_date: str = None, progress_callback=None) -> tuple[Path, Path]:
         """
         Run the complete video generation pipeline.
 
         Args:
             specific_event: Optional specific historical event to cover
             target_date: Optional target date in MM-DD format (e.g., "12-20" for December 20)
+            progress_callback: Optional callback function(step_name, progress_percent) for progress updates
 
         Returns:
             Tuple of (video_path, metadata_path)
@@ -92,9 +93,11 @@ class Chronos:
 
         # Setup
         ensure_directories(self.config)
-        clean_temp_directory(self.config)
+        # NOTE: Don't clean temp directory to allow regeneration from step
+        # Temp files will be cleaned after successful upload via YouTube uploader
+        # clean_temp_directory(self.config)
 
-        progress = ProgressTracker(10, "Video Generation")  # Added caption generation step
+        progress = ProgressTracker(10, "Video Generation", callback=progress_callback)  # Added caption generation step
 
         try:
             # Step 1: Generate Viral Script with YouTube Metadata
@@ -295,8 +298,9 @@ class Chronos:
             )
 
             # Get output paths based on YouTube title (organized by date folder)
+            # Use event date (target_date) instead of generation date for folder organization
             yt_title = script.youtube_metadata.title if script.youtube_metadata else script.title
-            video_path, metadata_path = get_output_path_for_video(self.config, yt_title)
+            video_path, metadata_path = get_output_path_for_video(self.config, yt_title, target_date)
 
             # Move video to output directory
             shutil.move(str(temp_video_path), str(video_path))

@@ -60,10 +60,11 @@ def get_common_context(request: Request) -> dict:
 async def dashboard(request: Request):
     """Main dashboard page."""
     file_video_manager = get_file_video_manager()
+    generator = get_generator()
 
     context = get_common_context(request)
 
-    # Get today's videos from output folder
+    # Get today's videos from output folder (local files only)
     today_videos = file_video_manager.get_todays_videos()
 
     # Get today's scheduled video
@@ -72,10 +73,14 @@ async def dashboard(request: Request):
     # Get recent videos (all time, limit 20) from output folder
     recent_videos = file_video_manager.get_all_videos(limit=20)
 
+    # Get current generation status
+    generation_status = generator.get_generation_status()
+
     context.update({
         "today_videos": today_videos,
         "scheduled_video": scheduled_video,
         "recent_videos": recent_videos,
+        "generation_status": generation_status,
     })
 
     return templates.TemplateResponse("dashboard.html", context)
@@ -84,6 +89,8 @@ async def dashboard(request: Request):
 @router.get("/video/{video_id}", response_class=HTMLResponse)
 async def video_detail(request: Request, video_id: str):
     """Video detail page."""
+    from utils import load_config, has_temp_resources
+
     file_video_manager = get_file_video_manager()
     generator = get_generator()
 
@@ -91,10 +98,16 @@ async def video_detail(request: Request, video_id: str):
     if not video:
         raise HTTPException(404, "Video not found")
 
+    # Check if temp resources exist for this video
+    # For now, check if temp folder has any files (since we clean on generation start)
+    config_obj = load_config()
+    temp_folder_has_files = config_obj.paths.temp.exists() and any(config_obj.paths.temp.iterdir())
+
     context = get_common_context(request)
     context.update({
         "video": video,
         "pipeline_steps": generator.get_pipeline_steps(),
+        "has_temp_resources": temp_folder_has_files,
     })
 
     return templates.TemplateResponse("video_detail.html", context)

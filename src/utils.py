@@ -337,6 +337,66 @@ def clean_temp_directory(config: Config) -> None:
     temp_dir.mkdir(parents=True, exist_ok=True)
 
 
+def clean_video_temp_files(config: Config, video_id: str, date_str: str = None) -> None:
+    """
+    Clean temporary files for a specific video.
+
+    Args:
+        config: Configuration object with path settings
+        video_id: Video ID whose temp files should be cleaned
+        date_str: Optional date string for subfolder (e.g., "27 Dec 2025")
+    """
+    import glob
+
+    if date_str:
+        # Clean from date subfolder
+        temp_dir = config.paths.temp / date_str
+    else:
+        # Clean from root temp folder
+        temp_dir = config.paths.temp
+
+    if not temp_dir.exists():
+        return
+
+    # Find and delete all files with video_id prefix
+    pattern = str(temp_dir / f"{video_id}_*")
+    for file_path in glob.glob(pattern):
+        try:
+            Path(file_path).unlink()
+        except Exception as e:
+            logger = get_logger()
+            logger.warning(f"Failed to delete temp file {file_path}: {e}")
+
+
+def has_temp_resources(config: Config, video_id: str, date_str: str = None) -> bool:
+    """
+    Check if temporary resources exist for a specific video.
+
+    Args:
+        config: Configuration object with path settings
+        video_id: Video ID to check for
+        date_str: Optional date string for subfolder (e.g., "27 Dec 2025")
+
+    Returns:
+        True if temp resources exist, False otherwise
+    """
+    import glob
+
+    if date_str:
+        # Check in date subfolder
+        temp_dir = config.paths.temp / date_str
+    else:
+        # Check in root temp folder
+        temp_dir = config.paths.temp
+
+    if not temp_dir.exists():
+        return False
+
+    # Check if any files with video_id prefix exist
+    pattern = str(temp_dir / f"{video_id}_*")
+    return len(glob.glob(pattern)) > 0
+
+
 def get_output_filename(config: Config, extension: str = "mp4") -> Path:
     """
     Generate output filename based on current date.
@@ -375,25 +435,39 @@ def sanitize_filename(title: str, max_length: int = 80) -> str:
     return safe_title
 
 
-def get_dated_output_folder(config: Config) -> Path:
+def get_dated_output_folder(config: Config, event_date: str = None) -> Path:
     """
-    Get or create the output folder for today's date.
+    Get or create the output folder for a specific date.
 
     Creates folder structure: output/17 Dec 2025/
 
     Args:
         config: Configuration object with path settings
+        event_date: Optional event date in MM-DD format (e.g., "12-20").
+                   If provided, uses the event date; otherwise uses generation date.
 
     Returns:
-        Path to today's output folder
+        Path to the output folder for the specified date
     """
-    date_str = datetime.now().strftime("%d %b %Y")  # e.g., "17 Dec 2025"
+    if event_date:
+        # Parse event_date (MM-DD format) and use current year
+        try:
+            month, day = event_date.split('-')
+            year = datetime.now().year
+            date_obj = datetime(year, int(month), int(day))
+            date_str = date_obj.strftime("%d %b %Y")  # e.g., "27 Dec 2025"
+        except (ValueError, AttributeError):
+            # Fallback to current date if parsing fails
+            date_str = datetime.now().strftime("%d %b %Y")
+    else:
+        date_str = datetime.now().strftime("%d %b %Y")  # e.g., "17 Dec 2025"
+
     output_folder = config.paths.output / date_str
     output_folder.mkdir(parents=True, exist_ok=True)
     return output_folder
 
 
-def get_output_path_for_video(config: Config, title: str) -> tuple[Path, Path]:
+def get_output_path_for_video(config: Config, title: str, event_date: str = None) -> tuple[Path, Path]:
     """
     Generate output paths for video and metadata based on YouTube title.
 
@@ -402,11 +476,13 @@ def get_output_path_for_video(config: Config, title: str) -> tuple[Path, Path]:
     Args:
         config: Configuration object with path settings
         title: YouTube video title
+        event_date: Optional event date in MM-DD format (e.g., "12-20").
+                   If provided, uses the event date for folder; otherwise uses generation date.
 
     Returns:
         Tuple of (video_path, metadata_path)
     """
-    output_folder = get_dated_output_folder(config)
+    output_folder = get_dated_output_folder(config, event_date)
     safe_title = sanitize_filename(title)
 
     # If file already exists, add a number suffix
@@ -426,17 +502,29 @@ def get_output_path_for_video(config: Config, title: str) -> tuple[Path, Path]:
         counter += 1
 
 
-def get_temp_path(config: Config, filename: str) -> Path:
+def get_temp_path(config: Config, filename: str, video_id: str = None, date_str: str = None) -> Path:
     """
-    Get path for a temporary file.
+    Get path for a temporary file with optional video ID prefix and date subfolder.
 
     Args:
         config: Configuration object with path settings
         filename: Name of the temporary file
+        video_id: Optional video ID to prefix the filename with
+        date_str: Optional date string for subfolder (e.g., "27 Dec 2025")
 
     Returns:
         Full path to temporary file
     """
+    # If video_id provided, prefix the filename
+    if video_id:
+        filename = f"{video_id}_{filename}"
+
+    # If date_str provided, create subfolder
+    if date_str:
+        temp_dir = config.paths.temp / date_str
+        temp_dir.mkdir(parents=True, exist_ok=True)
+        return temp_dir / filename
+
     return config.paths.temp / filename
 
 
@@ -556,18 +644,20 @@ def format_duration(seconds: float) -> str:
 class ProgressTracker:
     """Track and display progress for multi-step operations."""
 
-    def __init__(self, total_steps: int, description: str = "Processing"):
+    def __init__(self, total_steps: int, description: str = "Processing", callback=None):
         """
         Initialize progress tracker.
 
         Args:
             total_steps: Total number of steps to track
             description: Description of the overall operation
+            callback: Optional callback function(step_name, progress_percent) for progress updates
         """
         self.total_steps = total_steps
         self.current_step = 0
         self.description = description
         self.logger = get_logger()
+        self.callback = callback
 
     def update(self, step_name: str) -> None:
         """
@@ -582,6 +672,20 @@ class ProgressTracker:
             f"[{self.current_step}/{self.total_steps}] {step_name} ({progress:.0f}%)"
         )
 
+        # Call callback if provided
+        if self.callback:
+            try:
+                self.callback(step_name, int(progress))
+            except Exception as e:
+                self.logger.warning(f"Progress callback error: {e}")
+
     def complete(self) -> None:
         """Mark the operation as complete."""
         self.logger.info(f"{self.description} complete!")
+
+        # Call callback with 100% completion
+        if self.callback:
+            try:
+                self.callback("Complete", 100)
+            except Exception as e:
+                self.logger.warning(f"Progress callback error: {e}")
